@@ -1,0 +1,585 @@
+--!nocheck
+--[[
+    Adrin's UNC Tester v8
+    ------------------------------------------------------------
+    F1 run · RightShift hides · Esc closes
+
+    Suite -> official unified-naming-convention/NamingStandard
+--]]
+
+local UNC_URL = "https://raw.githubusercontent.com/unified-naming-convention/NamingStandard/main/UNCCheckEnv.lua"
+local IDLE    = 8
+local AUTHOR  = "Adrin"
+local BUILD   = "8.0"
+
+local E   = getgenv and getgenv() or _G
+local UIS = game:GetService("UserInputService")
+local PLR = game:GetService("Players").LocalPlayer
+
+local C = {
+    win   = Color3.fromRGB(19, 19, 24),
+    card  = Color3.fromRGB(28, 28, 34),
+    hi    = Color3.fromRGB(37, 37, 45),
+    line  = Color3.fromRGB(46, 46, 56),
+    accent= Color3.fromRGB(201, 166, 245),
+    text  = Color3.fromRGB(244, 244, 247),
+    muted = Color3.fromRGB(146, 146, 158),
+    faint = Color3.fromRGB(102, 102, 114),
+    good  = Color3.fromRGB(111, 212, 138),
+    warn  = Color3.fromRGB(226, 186, 96),
+    bad   = Color3.fromRGB(224, 106, 106),
+}
+
+local function round(i, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = i end
+local function edge(i, col) local s = Instance.new("UIStroke"); s.Color = col or C.line; s.Thickness = 1; s.Parent = i end
+
+local function lbl(parent, text, size, colour, bold, x, y, w, h)
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+    l.TextSize = size
+    l.TextColor3 = colour
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Text = text
+    l.Position = UDim2.fromOffset(x, y)
+    l.Size = UDim2.fromOffset(w or 100, h or 16)
+    l.Parent = parent
+    return l
+end
+
+local function executorName()
+    for _, fn in ipairs({ identifyexecutor, getexecutorname }) do
+        if type(fn) == "function" then
+            local ok, n, v = pcall(fn)
+            if ok and type(n) == "string" and #n > 0 then return n, tostring(v or "n/a") end
+        end
+    end
+    if type(E.identifyexecutor) == "function" then
+        local ok, n, v = pcall(E.identifyexecutor)
+        if ok and type(n) == "string" and #n > 0 then return n, tostring(v or "n/a") end
+    end
+    return "Unknown", "n/a"
+end
+
+local function fetch(url)
+    local ok, body = pcall(game.HttpGet, game, url)
+    if not ok then error("HttpGet failed: " .. tostring(body)) end
+    if type(body) ~= "string" or #body == 0 then error("empty response") end
+    return body
+end
+
+local function compile(src, name)
+    local loader = loadstring or load
+    assert(loader, "executor has no loadstring")
+    local chunk, err = loader(src, name)
+    if not chunk then error("compile failed: " .. tostring(err)) end
+    return chunk
+end
+
+local function pctColor(p)
+    if p >= 75 then return C.good end
+    if p >= 50 then return C.warn end
+    return C.bad
+end
+
+------------------------------------------------------------------
+-- capture
+------------------------------------------------------------------
+local origPrint, origWarn = E.print, E.warn
+local capture, sink = false, nil
+
+local function feed(line, w)
+    if capture and sink then sink(line, w) end
+end
+
+E.print = function(...)
+    local t = {}
+    for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end
+    feed(table.concat(t, " "), false)
+    return origPrint(...)
+end
+
+E.warn = function(...)
+    local t = {}
+    for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end
+    feed(table.concat(t, " "), true)
+    return origWarn(...)
+end
+
+------------------------------------------------------------------
+-- state
+------------------------------------------------------------------
+local state = { running = false, last = 0, pass = 0, fail = 0, alias = 0, skip = 0, rate = nil }
+
+local function reset()
+    state.pass, state.fail, state.alias, state.skip, state.rate = 0, 0, 0, 0, nil
+end
+
+------------------------------------------------------------------
+-- window
+------------------------------------------------------------------
+local parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdrinUncTester"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999
+gui.Parent = parent
+
+local win = Instance.new("Frame")
+win.Size = UDim2.fromOffset(540, 498)
+win.Position = UDim2.new(0.5, -270, 0.5, -249)
+win.BackgroundColor3 = C.win
+win.BorderSizePixel = 0
+win.Active = true
+win.ClipsDescendants = true
+win.Parent = gui
+round(win, 16)
+edge(win, Color3.fromRGB(54, 54, 64))
+
+-- header
+local logo = Instance.new("Frame")
+logo.Size = UDim2.fromOffset(32, 32)
+logo.Position = UDim2.fromOffset(18, 13)
+logo.BackgroundColor3 = C.accent
+logo.Parent = win
+round(logo, 9)
+local logoText = lbl(logo, "A", 17, Color3.fromRGB(32, 24, 44), true, 0, 5, 32, 22)
+logoText.TextXAlignment = Enum.TextXAlignment.Center
+
+lbl(win, "Adrin's UNC Tester", 17, C.text, true, 60, 10, 240, 24)
+
+local exName, exVersion = executorName()
+lbl(win, ("%s  ·  %s"):format(exName, game.Name), 11, C.muted, false, 60, 35, 240, 15)
+
+local seg = Instance.new("Frame")
+seg.Size = UDim2.fromOffset(124, 26)
+seg.Position = UDim2.new(1, -178, 0, 15)
+seg.BackgroundColor3 = C.hi
+seg.Parent = win
+round(seg, 8)
+
+local function segBtn(text, x, view)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(58, 22)
+    b.Position = UDim2.fromOffset(x, 2)
+    b.BackgroundColor3 = C.hi
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.TextColor3 = C.faint
+    b.Text = text
+    b.Parent = seg
+    round(b, 6)
+    b.MouseButton1Click:Connect(function() switch(view) end)
+    return b
+end
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(28, 28)
+close.Position = UDim2.new(1, -42, 0, 15)
+close.BackgroundColor3 = C.hi
+close.BorderSizePixel = 0
+close.Font = Enum.Font.GothamBold
+close.TextSize = 13
+close.TextColor3 = C.muted
+close.Text = "x"
+close.Parent = win
+round(close, 8)
+close.MouseButton1Click:Connect(function()
+    capture = false
+    E.print, E.warn = origPrint, origWarn
+    gui:Destroy()
+end)
+
+-- identity
+local idCard = Instance.new("Frame")
+idCard.Size = UDim2.new(1, -28, 0, 58)
+idCard.Position = UDim2.fromOffset(14, 64)
+idCard.BackgroundColor3 = C.card
+idCard.BorderSizePixel = 0
+idCard.ClipsDescendants = true
+idCard.Parent = win
+round(idCard, 10)
+edge(idCard)
+
+local head = Instance.new("ImageLabel")
+head.Size = UDim2.fromOffset(38, 38)
+head.Position = UDim2.fromOffset(11, 10)
+head.BackgroundColor3 = C.hi
+head.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48"):format(PLR.UserId)
+head.Parent = idCard
+round(head, 19)
+
+local nameBig = lbl(idCard, exName, 16, C.text, true, 60, 8, 262, 20)
+nameBig.TextTruncate = Enum.TextTruncate.AtEnd
+
+local nameSub = lbl(idCard, ("v%s  ·  %s"):format(exVersion, game.Name), 11, C.faint, false, 60, 30, 262, 15)
+nameSub.TextTruncate = Enum.TextTruncate.AtEnd
+
+local function tag(text, x, w)
+    local t = lbl(idCard, text, 10, C.accent, true, 0, 19, w, 20)
+    t.Position = UDim2.new(1, x, 0, 19)
+    t.BackgroundTransparency = 0
+    t.BackgroundColor3 = Color3.fromRGB(35, 30, 45)
+    t.TextXAlignment = Enum.TextXAlignment.Center
+    round(t, 6)
+    edge(t, Color3.fromRGB(62, 53, 80))
+    return t
+end
+
+tag("by " .. AUTHOR, -100, 84)
+tag("v" .. BUILD, -172, 62)
+
+------------------------------------------------------------------
+-- test view
+------------------------------------------------------------------
+local testPage = Instance.new("Frame")
+testPage.Size = UDim2.new(1, 0, 1, -132)
+testPage.Position = UDim2.fromOffset(0, 132)
+testPage.BackgroundTransparency = 1
+testPage.Parent = win
+
+local card = Instance.new("Frame")
+card.Size = UDim2.new(1, -28, 0, 250)
+card.Position = UDim2.fromOffset(14, 0)
+card.BackgroundColor3 = C.card
+card.BorderSizePixel = 0
+card.ClipsDescendants = true
+card.Parent = testPage
+round(card, 12)
+edge(card)
+
+lbl(card, "UNC", 12, C.muted, true, 18, 16, 120, 20)
+
+local chip = Instance.new("TextLabel")
+chip.Size = UDim2.fromOffset(26, 20)
+chip.Position = UDim2.new(1, -44, 0, 15)
+chip.BackgroundColor3 = C.hi
+chip.Font = Enum.Font.GothamBold
+chip.TextSize = 10
+chip.TextColor3 = C.faint
+chip.Text = "F1"
+chip.Parent = card
+round(chip, 5)
+
+local pct = lbl(card, "--", 60, C.muted, true, 18, 34, 300, 72)
+
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1, -36, 0, 8)
+bar.Position = UDim2.fromOffset(18, 112)
+bar.BackgroundColor3 = C.hi
+bar.BorderSizePixel = 0
+bar.Parent = card
+round(bar, 4)
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(0, 0, 1, 0)
+fill.BackgroundColor3 = C.accent
+fill.BorderSizePixel = 0
+fill.Parent = bar
+round(fill, 4)
+
+local counts = lbl(card, "0 pass  ·  0 fail  ·  0 alias", 12, C.faint, false, 18, 128, 340, 16)
+local verdict = lbl(card, "awaiting run", 11, C.faint, false, 18, 150, 340, 16)
+
+local go = Instance.new("TextButton")
+go.Size = UDim2.new(1, -36, 0, 40)
+go.Position = UDim2.fromOffset(18, 178)
+go.BackgroundColor3 = C.accent
+go.BorderSizePixel = 0
+go.Font = Enum.Font.GothamBold
+go.TextSize = 13
+go.TextColor3 = Color3.fromRGB(30, 23, 42)
+go.Text = "RUN UNC TEST"
+go.Parent = card
+round(go, 9)
+go.MouseButton1Click:Connect(function() run() end)
+
+lbl(card, "presence + alias coverage", 10, C.faint, false, 18, 226, 300, 14)
+
+local logCard = Instance.new("Frame")
+logCard.Size = UDim2.new(1, -28, 0, 98)
+logCard.Position = UDim2.fromOffset(14, 260)
+logCard.BackgroundColor3 = Color3.fromRGB(15, 15, 19)
+logCard.BorderSizePixel = 0
+logCard.ClipsDescendants = true
+logCard.Parent = testPage
+round(logCard, 10)
+edge(logCard)
+
+local statusLbl = lbl(logCard, "READY", 10, C.good, true, 14, 9, 220, 14)
+
+local function status(text, colour)
+    statusLbl.Text = text:upper()
+    statusLbl.TextColor3 = colour
+end
+
+local log = Instance.new("ScrollingFrame")
+log.Size = UDim2.new(1, -24, 0, 64)
+log.Position = UDim2.fromOffset(14, 26)
+log.BackgroundTransparency = 1
+log.BorderSizePixel = 0
+log.ScrollBarThickness = 3
+log.ScrollBarImageColor3 = C.line
+log.CanvasSize = UDim2.new()
+log.AutomaticCanvasSize = Enum.AutomaticSize.Y
+log.Parent = logCard
+
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 3)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = log
+
+local n = 0
+local function push(text, colour)
+    n += 1
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -4, 0, 14)
+    l.BackgroundTransparency = 1
+    l.Font = Enum.Font.Code
+    l.TextSize = 11
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextTruncate = Enum.TextTruncate.AtEnd
+    l.TextColor3 = colour or C.muted
+    l.Text = text:sub(1, 64)
+    l.LayoutOrder = n
+    l.Parent = log
+    if n > 200 then
+        local f = log:FindFirstChildOfClass("TextLabel")
+        if f and f ~= l then f:Destroy() end
+    end
+    task.defer(function() log.CanvasPosition = Vector2.new(0, math.max(0, n * 17 - 44)) end)
+end
+
+------------------------------------------------------------------
+-- info view
+------------------------------------------------------------------
+local infoPage = Instance.new("Frame")
+infoPage.Size = UDim2.new(1, 0, 1, -132)
+infoPage.Position = UDim2.fromOffset(0, 132)
+infoPage.BackgroundTransparency = 1
+infoPage.Visible = false
+infoPage.Parent = win
+
+local infoCard = Instance.new("Frame")
+infoCard.Size = UDim2.new(1, -28, 1, -10)
+infoCard.Position = UDim2.fromOffset(14, 0)
+infoCard.BackgroundColor3 = C.card
+infoCard.BorderSizePixel = 0
+infoCard.ClipsDescendants = true
+infoCard.Parent = infoPage
+round(infoCard, 10)
+edge(infoCard)
+
+local infoScroll = Instance.new("ScrollingFrame")
+infoScroll.Size = UDim2.new(1, -28, 1, -24)
+infoScroll.Position = UDim2.fromOffset(16, 14)
+infoScroll.BackgroundTransparency = 1
+infoScroll.BorderSizePixel = 0
+infoScroll.ScrollBarThickness = 3
+infoScroll.ScrollBarImageColor3 = C.line
+infoScroll.CanvasSize = UDim2.new()
+infoScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+infoScroll.Parent = infoCard
+
+local infoList = Instance.new("UIListLayout")
+infoList.Padding = UDim.new(0, 6)
+infoList.SortOrder = Enum.SortOrder.LayoutOrder
+infoList.Parent = infoScroll
+
+local order = 0
+local function para(text, size, colour, bold, gap)
+    order += 1
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+    l.TextSize = size or 11
+    l.TextColor3 = colour or C.muted
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextYAlignment = Enum.TextYAlignment.Top
+    l.TextWrapped = true
+    l.Size = UDim2.new(1, -8, 0, 0)
+    l.AutomaticSize = Enum.AutomaticSize.Y
+    l.Text = text
+    l.LayoutOrder = order
+    l.Parent = infoScroll
+    if gap then
+        local p = Instance.new("UIPadding")
+        p.PaddingTop = UDim.new(0, gap)
+        p.Parent = l
+    end
+    return l
+end
+
+para("About this script", 16, C.text, true, 2)
+para(("Built by %s  ·  v%s"):format(AUTHOR, BUILD), 11, C.accent, true)
+
+para("A UNC environment checker. It runs the official unified naming convention test, reads its output line by line, and shows you a pass rate on the panel instead of making you dig through a console.", 11, C.muted)
+
+para("WHAT UNC CHECKS", 10, C.accent, true, 6)
+para("Whether the standard globals exist and whether a handful of them behave. It is fast and forgiving, and a fake implementation can pass it by shadowing names, so treat the score as a floor rather than a verdict.", 11, C.muted)
+
+para("READING THE NUMBERS", 10, C.accent, true, 6)
+para("Colour tracks quality: green at 75% and up, amber from 50%, red below.", 11, C.muted)
+para("Watch the alias count. A high pass rate with missing aliases means the capability exists but the conventional names do not, which breaks scripts written against the standard.", 11, C.muted)
+
+para("CAVEATS", 10, C.accent, true, 6)
+para("The suite writes into the shared environment. Re-run it in a fresh session if you have already loaded other scripts, since leftovers can skew results.", 11, C.muted)
+para("Some tests touch the filesystem and network. Expect a few misses on executors that restrict either.", 11, C.muted)
+
+para("KEYS", 10, C.accent, true, 6)
+para("F1 runs the test. Right Shift hides and shows the panel. Esc closes it.", 11, C.muted)
+
+para("SOURCES", 10, C.accent, true, 6)
+para("Suite — github.com/unified-naming-convention/NamingStandard", 10, C.faint)
+para("Panel and harness — " .. AUTHOR, 10, C.faint)
+
+------------------------------------------------------------------
+-- view switching
+------------------------------------------------------------------
+local testBtn = segBtn("TESTS", 2, "tests")
+local infoBtn = segBtn("INFO", 64, "info")
+
+function switch(view)
+    local tests = view == "tests"
+    testPage.Visible = tests
+    infoPage.Visible = not tests
+    for btn, active in pairs({ [testBtn] = tests, [infoBtn] = not tests }) do
+        btn.BackgroundColor3 = active and C.accent or C.hi
+        btn.TextColor3 = active and Color3.fromRGB(30, 23, 42) or C.faint
+    end
+end
+switch("tests")
+
+------------------------------------------------------------------
+-- render
+------------------------------------------------------------------
+local function render()
+    local total = state.pass + state.fail
+    if total > 0 then state.rate = math.clamp(math.round(state.pass / total * 100), 0, 100) end
+
+    local r = state.rate
+    fill.Size = UDim2.new((r or 0) / 100, 0, 1, 0)
+    fill.BackgroundColor3 = r and pctColor(r) or C.accent
+    pct.Text = r and (r .. "%") or (state.running and "..." or "--")
+    pct.TextColor3 = r and pctColor(r) or C.muted
+    counts.Text = ("%d pass  ·  %d fail  ·  %d alias"):format(state.pass, state.fail, state.alias)
+
+    if r then
+        verdict.Text = r >= 75 and "well built" or r >= 50 and "partial support" or "poor support"
+        verdict.TextColor3 = pctColor(r)
+    end
+end
+
+------------------------------------------------------------------
+-- parser
+------------------------------------------------------------------
+local function parse(line)
+    if line:find("✅") then
+        state.pass += 1; render(); push(line:gsub("✅", "+"), C.good)
+    elseif line:find("⛔") then
+        state.fail += 1; render(); push(line:gsub("⛔", "-"), C.bad)
+    elseif line:find("⚠️") then
+        state.alias += 1; render(); push(line:gsub("⚠️", "!"), C.warn)
+    elseif line:find("⏺️") then
+        state.skip += 1; push(line:gsub("⏺️", "·"), C.faint)
+    elseif line:find("success rate") or line:find("Summary") or line:find("tests failed") then
+        push(line:gsub("[✅⛔⚠️]", ""), C.text)
+    else
+        return false
+    end
+    return true
+end
+
+------------------------------------------------------------------
+-- runner
+------------------------------------------------------------------
+local function finish()
+    if not state.rate and (state.pass + state.fail) > 0 then
+        state.rate = math.clamp(math.round(state.pass / (state.pass + state.fail) * 100), 0, 100)
+    end
+    render()
+    go.BackgroundColor3 = C.accent
+    go.TextColor3 = Color3.fromRGB(30, 23, 42)
+    if state.rate then
+        status(("done %d%%"):format(state.rate), pctColor(state.rate))
+    else
+        status("no results", C.warn)
+        push("nothing readable returned", C.warn)
+    end
+end
+
+function run()
+    if state.running then push("already running", C.warn) return end
+    state.running, state.last = true, os.clock()
+    reset()
+    render()
+    verdict.Text = "running"
+    verdict.TextColor3 = C.muted
+    go.BackgroundColor3 = C.hi
+    go.TextColor3 = C.faint
+    status("running", C.accent)
+
+    capture = true
+    sink = function(line, isWarn)
+        state.last = os.clock()
+        if line:find("^%s*$") then return end
+        if not parse(line) then push(line, isWarn and C.warn or C.faint) end
+    end
+
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local src = fetch(UNC_URL)
+            task.wait(0.1)
+            compile(src, "UNC")()
+        end)
+        if not ok then
+            push("error: " .. tostring(err), C.bad)
+            status("error", C.bad)
+        end
+    end)
+
+    task.spawn(function()
+        while state.running do
+            task.wait(1)
+            if os.clock() - state.last > IDLE then break end
+        end
+        capture = false
+        state.running = false
+        finish()
+    end)
+end
+
+------------------------------------------------------------------
+-- misc
+------------------------------------------------------------------
+do
+    local dragging, start, origin
+    win.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1
+            or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, start, origin = true, i.Position, win.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement
+            or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - start
+            win.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X,
+                origin.Y.Scale, origin.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function() dragging = false end)
+end
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if i.KeyCode == Enum.KeyCode.F1 then run()
+    elseif i.KeyCode == Enum.KeyCode.RightShift then win.Visible = not win.Visible
+    elseif i.KeyCode == Enum.KeyCode.Escape then win.Visible = false end
+end)
+
+push("ready on " .. exName .. "  ·  by " .. AUTHOR, C.accent)
