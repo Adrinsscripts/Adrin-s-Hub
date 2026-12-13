@@ -1,0 +1,978 @@
+--// ═══════════════════════════════════════════════════════════════
+--//  Adrin's Aimbot
+--//  RightShift = show/hide menu  (rebindable in MENU section)
+--// ═══════════════════════════════════════════════════════════════
+
+--// ═══════════════════════════════════════════════════════════════
+--//  NOTES GATE  —  runs before everything else
+--// ═══════════════════════════════════════════════════════════════
+local gatePlayers = game:GetService("Players")
+local gateUIS     = game:GetService("UserInputService")
+local gateTween   = game:GetService("TweenService")
+
+local gatePassed = false
+
+local gateGui = Instance.new("ScreenGui")
+gateGui.Name = "AdrinNotesGate"
+gateGui.ResetOnSpawn = false
+gateGui.IgnoreGuiInset = true
+gateGui.DisplayOrder = 10000
+gateGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gateGui.Parent = gatePlayers.LocalPlayer:WaitForChild("PlayerGui")
+
+local gateDim = Instance.new("TextButton")
+gateDim.Size = UDim2.fromScale(1, 1)
+gateDim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+gateDim.BackgroundTransparency = 0.45
+gateDim.BorderSizePixel = 0
+gateDim.Text = ""
+gateDim.AutoButtonColor = false
+gateDim.Parent = gateGui
+
+local gateFrame = Instance.new("Frame")
+gateFrame.Size = UDim2.fromOffset(420, 290)
+gateFrame.Position = UDim2.fromScale(0.5, 0.5)
+gateFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+gateFrame.BackgroundColor3 = Color3.fromRGB(13, 15, 20)
+gateFrame.BorderSizePixel = 0
+gateFrame.Parent = gateGui
+
+Instance.new("UICorner", gateFrame).CornerRadius = UDim.new(0, 10)
+local gateStroke = Instance.new("UIStroke")
+gateStroke.Color = Color3.fromRGB(42, 48, 60)
+gateStroke.Thickness = 1
+gateStroke.Parent = gateFrame
+
+local gateBar = Instance.new("Frame")
+gateBar.Size = UDim2.new(1, 0, 0, 38)
+gateBar.BackgroundTransparency = 1
+gateBar.Parent = gateFrame
+
+local gateTitle = Instance.new("TextLabel")
+gateTitle.Size = UDim2.new(1, -28, 1, 0)
+gateTitle.Position = UDim2.fromOffset(14, 0)
+gateTitle.BackgroundTransparency = 1
+gateTitle.Font = Enum.Font.GothamBold
+gateTitle.TextSize = 13
+gateTitle.TextXAlignment = Enum.TextXAlignment.Left
+gateTitle.TextColor3 = Color3.fromRGB(236, 239, 244)
+gateTitle.Text = "NOTES"
+gateTitle.Parent = gateBar
+
+local gateBody = Instance.new("TextLabel")
+gateBody.Size = UDim2.new(1, -28, 1, -130)
+gateBody.Position = UDim2.fromOffset(14, 44)
+gateBody.BackgroundTransparency = 1
+gateBody.Font = Enum.Font.Gotham
+gateBody.TextSize = 13
+gateBody.TextWrapped = true
+gateBody.TextXAlignment = Enum.TextXAlignment.Left
+gateBody.TextYAlignment = Enum.TextYAlignment.Top
+gateBody.TextColor3 = Color3.fromRGB(200, 206, 216)
+gateBody.Text = "• This script does NOT work in Rivals.\n• Script creator: Adrin\n• RightShift = show/hide the menu (rebindable in the menu)\n\nPress OK to load the script."
+gateBody.Parent = gateFrame
+
+local gateOk = Instance.new("TextButton")
+gateOk.Size = UDim2.new(1, -28, 0, 40)
+gateOk.Position = UDim2.new(0, 14, 1, -54)
+gateOk.BackgroundColor3 = Color3.fromRGB(0, 255, 170)
+gateOk.BorderSizePixel = 0
+gateOk.AutoButtonColor = false
+gateOk.Font = Enum.Font.GothamBold
+gateOk.TextSize = 13
+gateOk.TextColor3 = Color3.fromRGB(13, 15, 20)
+gateOk.Text = "OK — Load Script"
+gateOk.Parent = gateFrame
+Instance.new("UICorner", gateOk).CornerRadius = UDim.new(0, 8)
+
+do
+    local dragging, startPos, startMouse = false, nil, nil
+    gateBar.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1
+        or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            startPos = gateFrame.Position
+            startMouse = i.Position
+        end
+    end)
+    gateUIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement
+        or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - startMouse
+            gateFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+        end
+    end)
+    gateUIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1
+        or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+gateOk.MouseButton1Click:Connect(function()
+    if gatePassed then return end
+    gatePassed = true
+    gateTween:Create(gateDim, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
+    gateTween:Create(gateFrame, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
+    task.wait(0.18)
+    gateGui:Destroy()
+end)
+
+repeat task.wait(0.05) until gatePassed
+
+--// ═══════════════════════════════════════════════════════════════
+--//  MAIN SCRIPT
+--// ═══════════════════════════════════════════════════════════════
+local CONFIG = {
+    Enabled     = true,
+    Smoothness  = 0.22,
+    FOV         = 180,
+    MaxDistance = 900,
+    AimPart     = "Head",
+    SortMode    = "FOV",
+    TeamCheck   = true,
+    WallCheck   = false,
+    Prediction  = 0.14,
+    ShowFOV     = true,
+    MenuKeyName = "RightShift",
+    MenuKey     = Enum.KeyCode.RightShift,
+}
+
+local ESP = {
+    Enabled     = false,
+    Box         = true,
+    Name        = true,
+    Health      = true,
+    Distance    = true,
+    Tracer      = false,
+    Skeleton    = true,
+    MaxDistance = 900,
+}
+
+local PARTS = { "Head", "UpperTorso", "Torso", "HumanoidRootPart" }
+local SORTS = { "FOV", "Distance" }
+
+local KEYS = {
+    { "RightShift",   Enum.KeyCode.RightShift },
+    { "LeftShift",    Enum.KeyCode.LeftShift },
+    { "RightControl", Enum.KeyCode.RightControl },
+    { "Insert",       Enum.KeyCode.Insert },
+}
+
+local ENEMY_COLOR = Color3.fromRGB(255, 85, 85)
+local TEAM_COLOR  = Color3.fromRGB(0, 255, 170)
+
+local Players    = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS        = game:GetService("UserInputService")
+local Workspace  = game:GetService("Workspace")
+local StarterGui = game:GetService("StarterGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera      = Workspace.CurrentCamera
+
+local dead = false
+local order = 0
+
+---------------------------------------------------------------------
+-- Theme
+---------------------------------------------------------------------
+local C = {
+    bg      = Color3.fromRGB(13, 15, 20),
+    panel   = Color3.fromRGB(21, 24, 31),
+    row     = Color3.fromRGB(27, 31, 40),
+    stroke  = Color3.fromRGB(42, 48, 60),
+    accent  = Color3.fromRGB(0, 255, 170),
+    text    = Color3.fromRGB(236, 239, 244),
+    dim     = Color3.fromRGB(138, 147, 160),
+}
+local FONT  = Enum.Font.Gotham
+local FONTB = Enum.Font.GothamBold
+
+local function corner(o, r)
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = o; return c
+end
+local function stroke(o, col, t)
+    local s = Instance.new("UIStroke"); s.Color = col or C.stroke; s.Thickness = t or 1; s.Parent = o; return s
+end
+local function pad(o, n)
+    local p = Instance.new("UIPadding")
+    p.PaddingLeft = UDim.new(0, n); p.PaddingRight = UDim.new(0, n)
+    p.PaddingTop = UDim.new(0, n); p.PaddingBottom = UDim.new(0, n); p.Parent = o
+end
+local function nextOrder()
+    order += 1
+    return order
+end
+
+---------------------------------------------------------------------
+-- Cleanup
+---------------------------------------------------------------------
+if game.CoreGui:FindFirstChild("AdrinsHub") then game.CoreGui.AdrinsHub:Destroy() end
+if LocalPlayer.PlayerGui:FindFirstChild("AdrinsHub") then LocalPlayer.PlayerGui.AdrinsHub:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdrinsHub"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999
+
+local parented = false
+if gethui then
+    parented = pcall(function() gui.Parent = gethui() end)
+end
+if not parented then
+    parented = pcall(function() gui.Parent = game.CoreGui end)
+end
+if not parented then
+    gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+---------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------
+local win = Instance.new("Frame")
+win.Size = UDim2.fromOffset(300, 0)
+win.AutomaticSize = Enum.AutomaticSize.Y
+win.Position = UDim2.fromOffset(120, 120)
+win.BackgroundColor3 = C.bg
+win.BorderSizePixel = 0
+win.Parent = gui
+corner(win, 10)
+stroke(win, C.stroke, 1)
+
+local head = Instance.new("Frame")
+head.Size = UDim2.new(1, 0, 0, 42)
+head.BackgroundColor3 = C.panel
+head.BorderSizePixel = 0
+head.Parent = win
+corner(head, 10)
+do
+    local fix = Instance.new("Frame")
+    fix.Size = UDim2.new(1, 0, 0, 12)
+    fix.Position = UDim2.new(0, 0, 1, -12)
+    fix.BackgroundColor3 = C.panel
+    fix.BorderSizePixel = 0
+    fix.Parent = head
+end
+
+local dot = Instance.new("Frame")
+dot.Size = UDim2.fromOffset(7, 7)
+dot.Position = UDim2.fromOffset(14, 18)
+dot.BackgroundColor3 = C.accent
+dot.BorderSizePixel = 0
+dot.Parent = head
+corner(dot, 99)
+
+local title = Instance.new("TextLabel")
+title.Text = "ADRIN'S AIMBOT"
+title.Font = FONTB
+title.TextSize = 13
+title.TextColor3 = C.text
+title.BackgroundTransparency = 1
+title.Position = UDim2.fromOffset(30, 0)
+title.Size = UDim2.new(1, -100, 1, 0)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = head
+
+local close = Instance.new("TextButton")
+close.Text = "×"
+close.Font = FONTB
+close.TextSize = 20
+close.TextColor3 = C.dim
+close.BackgroundColor3 = C.row
+close.BorderSizePixel = 0
+close.AutoButtonColor = false
+close.Size = UDim2.fromOffset(26, 26)
+close.Position = UDim2.new(1, -36, 0, 8)
+close.Parent = head
+corner(close, 7)
+close.MouseEnter:Connect(function() close.TextColor3 = C.text end)
+close.MouseLeave:Connect(function() close.TextColor3 = C.dim end)
+
+do
+    local dragging, startPos, startMouse = false, nil, nil
+    head.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            startPos = win.Position
+            startMouse = i.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+            local d = i.Position - startMouse
+            win.Position = UDim2.fromOffset(startPos.X.Offset + d.X, startPos.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end)
+end
+
+---------------------------------------------------------------------
+-- Body
+---------------------------------------------------------------------
+local body = Instance.new("Frame")
+body.Size = UDim2.new(1, 0, 0, 0)
+body.AutomaticSize = Enum.AutomaticSize.Y
+body.BackgroundTransparency = 1
+body.Position = UDim2.fromOffset(0, 50)
+body.Parent = win
+pad(body, 10)
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = body
+
+local function section(text)
+    local l = Instance.new("TextLabel")
+    l.Text = text
+    l.Font = FONTB
+    l.TextSize = 10
+    l.TextColor3 = C.dim
+    l.BackgroundTransparency = 1
+    l.Size = UDim2.new(1, 0, 0, 20)
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.LayoutOrder = nextOrder()
+    l.Parent = body
+end
+
+local function createToggle(name, default, callback)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 32)
+    row.BackgroundColor3 = C.row
+    row.BorderSizePixel = 0
+    row.LayoutOrder = nextOrder()
+    row.Parent = body
+    corner(row, 7)
+    pad(row, 9)
+
+    local label = Instance.new("TextLabel")
+    label.Text = name
+    label.Font = FONT
+    label.TextSize = 12
+    label.TextColor3 = C.text
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, -50, 1, 0)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+
+    local box = Instance.new("TextButton")
+    box.Size = UDim2.fromOffset(38, 18)
+    box.Position = UDim2.new(1, -38, 0.5, -9)
+    box.BackgroundColor3 = C.panel
+    box.BorderSizePixel = 0
+    box.AutoButtonColor = false
+    box.Text = ""
+    box.Parent = row
+    corner(box, 99)
+    local st = stroke(box, C.stroke, 1)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(14, 14)
+    knob.Position = UDim2.fromOffset(2, 2)
+    knob.BackgroundColor3 = C.dim
+    knob.BorderSizePixel = 0
+    knob.Parent = box
+    corner(knob, 99)
+
+    local state = default
+    local function render()
+        if state then
+            box.BackgroundColor3 = C.accent
+            st.Color = C.accent
+            knob.BackgroundColor3 = C.bg
+            knob.Position = UDim2.new(1, -16, 0, 2)
+        else
+            box.BackgroundColor3 = C.panel
+            st.Color = C.stroke
+            knob.BackgroundColor3 = C.dim
+            knob.Position = UDim2.fromOffset(2, 2)
+        end
+    end
+    render()
+    callback(state)
+
+    box.MouseButton1Click:Connect(function()
+        state = not state
+        render()
+        callback(state)
+    end)
+
+    return row
+end
+
+local function createSlider(name, min, max, default, decimals, callback)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 44)
+    row.BackgroundColor3 = C.row
+    row.BorderSizePixel = 0
+    row.LayoutOrder = nextOrder()
+    row.Parent = body
+    corner(row, 7)
+    pad(row, 9)
+
+    local label = Instance.new("TextLabel")
+    label.Text = name
+    label.Font = FONT
+    label.TextSize = 12
+    label.TextColor3 = C.text
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, -56, 0, 14)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+
+    local value = Instance.new("TextLabel")
+    value.Font = FONTB
+    value.TextSize = 11
+    value.TextColor3 = C.accent
+    value.BackgroundTransparency = 1
+    value.Size = UDim2.new(0, 50, 0, 14)
+    value.Position = UDim2.new(1, -50, 0, 0)
+    value.TextXAlignment = Enum.TextXAlignment.Right
+    value.Parent = row
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(1, 0, 0, 5)
+    track.Position = UDim2.new(0, 0, 0, 24)
+    track.BackgroundColor3 = C.panel
+    track.BorderSizePixel = 0
+    track.Parent = row
+    corner(track, 99)
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale(0, 1)
+    fill.BackgroundColor3 = C.accent
+    fill.BorderSizePixel = 0
+    fill.Parent = track
+    corner(fill, 99)
+
+    local current = default
+    local function apply(alpha)
+        current = min + (max - min) * math.clamp(alpha, 0, 1)
+        local mult = 10 ^ decimals
+        current = math.floor(current * mult + 0.5) / mult
+        fill.Size = UDim2.fromScale((current - min) / (max - min), 1)
+        value.Text = string.format("%." .. decimals .. "f", current)
+        callback(current)
+    end
+    apply((default - min) / (max - min))
+
+    local dragging = false
+    local function fromX(x)
+        apply((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1))
+    end
+
+    track.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            fromX(i.Position.X)
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+            fromX(i.Position.X)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end)
+
+    return row
+end
+
+local function createCycle(name, list, default, callback)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 32)
+    row.BackgroundColor3 = C.row
+    row.BorderSizePixel = 0
+    row.LayoutOrder = nextOrder()
+    row.Parent = body
+    corner(row, 7)
+    pad(row, 9)
+
+    local label = Instance.new("TextLabel")
+    label.Text = name
+    label.Font = FONT
+    label.TextSize = 12
+    label.TextColor3 = C.text
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, -90, 1, 0)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.fromOffset(72, 20)
+    btn.Position = UDim2.new(1, -72, 0.5, -10)
+    btn.BackgroundColor3 = C.panel
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Font = FONTB
+    btn.TextSize = 11
+    btn.TextColor3 = C.accent
+    btn.Text = default
+    btn.Parent = row
+    corner(btn, 6)
+    stroke(btn, C.stroke, 1)
+
+    local index = table.find(list, default) or 1
+    btn.MouseButton1Click:Connect(function()
+        index = index % #list + 1
+        btn.Text = list[index]
+        callback(list[index])
+    end)
+
+    callback(default)
+    return row
+end
+
+---------------------------------------------------------------------
+-- Menu content
+---------------------------------------------------------------------
+section("AIMBOT")
+createToggle("Enabled", CONFIG.Enabled, function(v) CONFIG.Enabled = v end)
+createSlider("Smoothness", 0.02, 1, CONFIG.Smoothness, 2, function(v) CONFIG.Smoothness = v end)
+createSlider("FOV", 20, 600, CONFIG.FOV, 0, function(v) CONFIG.FOV = v end)
+createSlider("Prediction", 0, 0.5, CONFIG.Prediction, 2, function(v) CONFIG.Prediction = v end)
+createSlider("Max Distance", 50, 3000, CONFIG.MaxDistance, 0, function(v) CONFIG.MaxDistance = v end)
+
+section("TARGET")
+createCycle("Aim Part", PARTS, CONFIG.AimPart, function(v) CONFIG.AimPart = v end)
+createCycle("Priority", SORTS, CONFIG.SortMode, function(v) CONFIG.SortMode = v end)
+createToggle("Team Check", CONFIG.TeamCheck, function(v) CONFIG.TeamCheck = v end)
+createToggle("Wall Check", CONFIG.WallCheck, function(v) CONFIG.WallCheck = v end)
+
+section("ESP")
+createToggle("ESP Enabled", ESP.Enabled, function(v) ESP.Enabled = v end)
+createToggle("Box", ESP.Box, function(v) ESP.Box = v end)
+createToggle("Name", ESP.Name, function(v) ESP.Name = v end)
+createToggle("Health Bar", ESP.Health, function(v) ESP.Health = v end)
+createToggle("Distance", ESP.Distance, function(v) ESP.Distance = v end)
+createToggle("Tracer", ESP.Tracer, function(v) ESP.Tracer = v end)
+createToggle("Skeleton", ESP.Skeleton, function(v) ESP.Skeleton = v end)
+createSlider("ESP Distance", 50, 3000, ESP.MaxDistance, 0, function(v) ESP.MaxDistance = v end)
+
+section("VISUALS")
+createToggle("FOV Circle", CONFIG.ShowFOV, function(v) CONFIG.ShowFOV = v end)
+
+section("MENU")
+createCycle("Menu Key", { "RightShift", "LeftShift", "RightControl", "Insert" }, CONFIG.MenuKeyName, function(v)
+    for _, k in ipairs(KEYS) do
+        if k[1] == v then
+            CONFIG.MenuKeyName = k[1]
+            CONFIG.MenuKey = k[2]
+            break
+        end
+    end
+end)
+
+---------------------------------------------------------------------
+-- Floating reopen button
+---------------------------------------------------------------------
+local bubble = Instance.new("TextButton")
+bubble.Size = UDim2.fromOffset(38, 38)
+bubble.Position = UDim2.fromOffset(20, 60)
+bubble.BackgroundColor3 = C.bg
+bubble.BorderSizePixel = 0
+bubble.AutoButtonColor = false
+bubble.Font = FONTB
+bubble.TextSize = 14
+bubble.TextColor3 = C.accent
+bubble.Text = "A"
+bubble.Visible = false
+bubble.Parent = gui
+corner(bubble, 99)
+stroke(bubble, C.stroke, 1)
+
+do
+    local dragging, startPos, startMouse = false, nil, nil
+    bubble.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            startPos = bubble.Position
+            startMouse = i.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+            local d = i.Position - startMouse
+            bubble.Position = UDim2.fromOffset(startPos.X.Offset + d.X, startPos.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end)
+end
+
+local function setMenu(open)
+    win.Visible = open
+    bubble.Visible = not open
+end
+close.MouseButton1Click:Connect(function() setMenu(false) end)
+bubble.MouseButton1Click:Connect(function() setMenu(true) end)
+
+---------------------------------------------------------------------
+-- FOV circle
+---------------------------------------------------------------------
+local circle
+if Drawing then
+    pcall(function()
+        circle = Drawing.new("Circle")
+        circle.Thickness = 1
+        circle.NumSides = 64
+        circle.Filled = false
+        circle.Color = C.accent
+        circle.Transparency = 0.75
+    end)
+end
+
+---------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------
+local function isAlive(char)
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    return hum ~= nil and hum.Health > 0
+end
+
+local function sameTeam(plr)
+    if not CONFIG.TeamCheck or not LocalPlayer.Team then return false end
+    return plr.Team == LocalPlayer.Team
+end
+
+---------------------------------------------------------------------
+-- ESP
+---------------------------------------------------------------------
+local R15_BONES = {
+    {"Head","UpperTorso"}, {"UpperTorso","LowerTorso"},
+    {"UpperTorso","LeftUpperArm"}, {"LeftUpperArm","LeftLowerArm"}, {"LeftLowerArm","LeftHand"},
+    {"UpperTorso","RightUpperArm"}, {"RightUpperArm","RightLowerArm"}, {"RightLowerArm","RightHand"},
+    {"LowerTorso","LeftUpperLeg"}, {"LeftUpperLeg","LeftLowerLeg"}, {"LeftLowerLeg","LeftFoot"},
+    {"LowerTorso","RightUpperLeg"}, {"RightUpperLeg","RightLowerLeg"}, {"RightLowerLeg","RightFoot"},
+}
+local R6_BONES = {
+    {"Head","Torso"}, {"Torso","Left Arm"}, {"Torso","Right Arm"},
+    {"Torso","Left Leg"}, {"Torso","Right Leg"},
+}
+local MAX_BONES = 16
+
+local espData = {}
+
+local function draw(class, props)
+    if not Drawing then return nil end
+    local ok, obj = pcall(function() return Drawing.new(class) end)
+    if not ok or not obj then return nil end
+    for k, v in pairs(props) do pcall(function() obj[k] = v end) end
+    return obj
+end
+
+local function killESP(plr)
+    local d = espData[plr]
+    if not d then return end
+    for _, o in ipairs(d.objects) do
+        pcall(function() o:Remove() end)
+    end
+    espData[plr] = nil
+end
+
+local function makeESP(plr)
+    local d = { objects = {}, bones = {} }
+
+    local function add(class, props)
+        local o = draw(class, props)
+        if o then table.insert(d.objects, o) end
+        return o
+    end
+
+    d.boxOutline = add("Square", { Thickness = 1, Filled = false, Color = Color3.new(0, 0, 0), Transparency = 0.55 })
+    d.box        = add("Square", { Thickness = 1, Filled = false, Color = ENEMY_COLOR })
+    d.healthBg   = add("Square", { Thickness = 1, Filled = true, Color = Color3.new(0, 0, 0), Transparency = 0.5 })
+    d.healthFill = add("Square", { Thickness = 0, Filled = true, Color = Color3.fromRGB(0, 255, 110) })
+    d.name       = add("Text", { Size = 14, Center = true, Outline = true, Color = Color3.new(1, 1, 1) })
+    d.distance   = add("Text", { Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(205, 210, 220) })
+    d.tracer     = add("Line", { Thickness = 1, Color = ENEMY_COLOR })
+
+    for i = 1, MAX_BONES do
+        local line = add("Line", { Thickness = 1, Color = ENEMY_COLOR })
+        if line then d.bones[i] = line end
+    end
+
+    espData[plr] = d
+    return d
+end
+
+local function hideESP(d)
+    for _, o in ipairs(d.objects) do
+        pcall(function() o.Visible = false end)
+    end
+end
+
+local function updateESP()
+    if not Drawing then return end
+    local viewport = Camera.ViewportSize
+    local bottomCenter = Vector2.new(viewport.X / 2, viewport.Y)
+
+    for plr in pairs(espData) do
+        if not plr.Parent then killESP(plr) end
+    end
+
+    if not ESP.Enabled then
+        for _, d in pairs(espData) do hideESP(d) end
+        return
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr == LocalPlayer or sameTeam(plr) then
+            local d = espData[plr]
+            if d then hideESP(d) end
+            continue
+        end
+
+        local char = plr.Character
+        if not (char and isAlive(char)) then
+            local d = espData[plr]
+            if d then hideESP(d) end
+            continue
+        end
+
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local headPart = char:FindFirstChild("Head")
+        if not (root and headPart) then
+            local d = espData[plr]
+            if d then hideESP(d) end
+            continue
+        end
+
+        local dist = (root.Position - Camera.CFrame.Position).Magnitude
+        local d = espData[plr] or makeESP(plr)
+        if dist > ESP.MaxDistance then
+            hideESP(d)
+            continue
+        end
+
+        local topPos, topOn = Camera:WorldToViewportPoint(headPart.Position + Vector3.new(0, 0.75, 0))
+        local botPos, botOn = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 2.6, 0))
+        if not topOn and not botOn then
+            hideESP(d)
+            continue
+        end
+
+        local height = math.abs(botPos.Y - topPos.Y)
+        if height < 6 then height = 6 end
+        local width = height * 0.55
+        local centerX = (topPos.X + botPos.X) / 2
+        local topY = math.min(topPos.Y, botPos.Y)
+
+        local col = ENEMY_COLOR
+
+        -- box
+        if d.box and d.boxOutline then
+            d.boxOutline.Visible = ESP.Box
+            d.boxOutline.Position = Vector2.new(centerX - width / 2 - 1, topY - 1)
+            d.boxOutline.Size = Vector2.new(width + 2, height + 2)
+
+            d.box.Visible = ESP.Box
+            d.box.Color = col
+            d.box.Position = Vector2.new(centerX - width / 2, topY)
+            d.box.Size = Vector2.new(width, height)
+        end
+
+        -- health
+        if d.healthBg and d.healthFill then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local frac = 0
+            if hum then
+                frac = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+            end
+            local barX = centerX - width / 2 - 6
+            d.healthBg.Visible = ESP.Health
+            d.healthBg.Position = Vector2.new(barX, topY)
+            d.healthBg.Size = Vector2.new(3, height)
+
+            d.healthFill.Visible = ESP.Health
+            d.healthFill.Color = Color3.fromRGB(255 * (1 - frac), 255 * frac, 60)
+            d.healthFill.Position = Vector2.new(barX, topY + height * (1 - frac))
+            d.healthFill.Size = Vector2.new(3, height * frac)
+        end
+
+        -- name
+        if d.name then
+            d.name.Visible = ESP.Name
+            d.name.Text = plr.DisplayName
+            d.name.Position = Vector2.new(centerX, topY - 16)
+        end
+
+        -- distance
+        if d.distance then
+            d.distance.Visible = ESP.Distance
+            d.distance.Text = math.floor(dist) .. "m"
+            d.distance.Position = Vector2.new(centerX, topY + height + 2)
+        end
+
+        -- tracer
+        if d.tracer then
+            d.tracer.Visible = ESP.Tracer
+            d.tracer.Color = col
+            d.tracer.From = bottomCenter
+            d.tracer.To = Vector2.new(centerX, topY + height)
+        end
+
+        -- skeleton
+        local boneList = char:FindFirstChild("UpperTorso") and R15_BONES or R6_BONES
+        for i = 1, MAX_BONES do
+            local line = d.bones[i]
+            if line then
+                local pair = boneList[i]
+                if ESP.Skeleton and pair then
+                    local a = char:FindFirstChild(pair[1])
+                    local b = char:FindFirstChild(pair[2])
+                    if a and b then
+                        local p1, on1 = Camera:WorldToViewportPoint(a.Position)
+                        local p2, on2 = Camera:WorldToViewportPoint(b.Position)
+                        if on1 and on2 then
+                            line.Visible = true
+                            line.Color = col
+                            line.From = Vector2.new(p1.X, p1.Y)
+                            line.To = Vector2.new(p2.X, p2.Y)
+                        else
+                            line.Visible = false
+                        end
+                    else
+                        line.Visible = false
+                    end
+                else
+                    line.Visible = false
+                end
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------
+-- Aimbot
+---------------------------------------------------------------------
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+rayParams.RespectCanCollide = true
+
+local function visible(part, char)
+    if not CONFIG.WallCheck then return true end
+    local filter = {}
+    if LocalPlayer.Character then filter[#filter + 1] = LocalPlayer.Character end
+    filter[#filter + 1] = char
+    rayParams.FilterDescendantsInstances = filter
+
+    local origin = Camera.CFrame.Position
+    local hit = Workspace:Raycast(origin, part.Position - origin, rayParams)
+    return hit == nil or hit.Instance:IsDescendantOf(char)
+end
+
+local function getTarget()
+    local center = Camera.ViewportSize / 2
+    local origin = Camera.CFrame.Position
+    local best, bestScore = nil, math.huge
+    local useDistance = CONFIG.SortMode == "Distance"
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and not sameTeam(plr) then
+            local char = plr.Character
+            if char and isAlive(char) then
+                local part = char:FindFirstChild(CONFIG.AimPart)
+                if part then
+                    local delta = part.Position - origin
+                    local dist = delta.Magnitude
+                    if dist <= CONFIG.MaxDistance then
+                        local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                        if onScreen and pos.Z > 0 then
+                            local fovDist = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+                            if fovDist <= CONFIG.FOV then
+                                local score = useDistance and dist or fovDist
+                                if score < bestScore and visible(part, char) then
+                                    best, bestScore = part, score
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+RunService:BindToRenderStep("AdrinsAimbot", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    if dead then return end
+    if not Workspace.CurrentCamera then return end
+    Camera = Workspace.CurrentCamera
+
+    local viewport = Camera.ViewportSize
+    if viewport.X < 1 or viewport.Y < 1 then return end
+
+    if circle then
+        circle.Position = viewport / 2
+        circle.Radius = CONFIG.FOV
+        circle.Visible = CONFIG.ShowFOV and CONFIG.Enabled and not dead
+    end
+
+    updateESP()
+
+    if not CONFIG.Enabled then return end
+    if not isAlive(LocalPlayer.Character) then return end
+
+    local part = getTarget()
+    if not part then return end
+
+    local goalPos = part.Position
+    if CONFIG.Prediction > 0 then
+        goalPos += part.AssemblyLinearVelocity * CONFIG.Prediction
+    end
+
+    local origin = Camera.CFrame.Position
+    local desired = goalPos - origin
+    if desired.Magnitude < 1 then return end
+    desired = desired.Unit
+
+    local alpha = 1 - (1 - math.clamp(CONFIG.Smoothness, 0.001, 1)) ^ (dt * 60)
+    local look = Camera.CFrame.LookVector:Lerp(desired, alpha)
+    if look.Magnitude < 1e-3 then look = desired end
+
+    Camera.CFrame = CFrame.lookAt(origin, origin + look.Unit, Camera.CFrame.UpVector)
+end)
+
+---------------------------------------------------------------------
+-- Input / lifecycle
+---------------------------------------------------------------------
+UIS.InputBegan:Connect(function(i)
+    if dead then return end
+    if i.KeyCode == CONFIG.MenuKey and not UIS:GetFocusedTextBox() then
+        setMenu(not win.Visible)
+    end
+end)
+
+Players.PlayerRemoving:Connect(killESP)
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    Camera = Workspace.CurrentCamera
+end)
+
+gui.AncestryChanged:Connect(function()
+    if not gui.Parent then
+        dead = true
+        pcall(function() RunService:UnbindFromRenderStep("AdrinsAimbot") end)
+        if circle then pcall(function() circle:Remove() end) end
+        for plr in pairs(espData) do killESP(plr) end
+    end
+end)
+
+pcall(function()
+    StarterGui:SetCore("SendNotification", {
+        Title = "Adrin's Aimbot",
+        Text = "RightShift to open the menu",
+        Duration = 4,
+    })
+end)
