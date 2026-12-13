@@ -1,0 +1,570 @@
+--// RoChess assist v5.3 - made by adrin'
+--// Hotkeys: End auto | Home arrow | PgUp hide | header dash collapses
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local plr = Players.LocalPlayer
+
+local Chess = RS:WaitForChild("Chess")
+local Client = RS:WaitForChild("ChessClient")
+local Engine = require(Chess:WaitForChild("Engine"))
+local Bot = require(Chess:WaitForChild("Bot"))
+local Vortex = require(Chess:WaitForChild("VortexBot"))
+local App = require(Client:WaitForChild("App"))
+
+local PROMO = { q = 5, r = 4, b = 3, n = 2 }
+local CFG = { depth = 16, seconds = 0.7, delay = 1.2, arrows = true, auto = false, source = "local" }
+
+local KEY = "rc_assist"
+local best, bestPly, busy, lastPly, sessionId, shown = nil, -1, false, -1, nil, nil
+
+local BG     = Color3.fromRGB(13, 14, 17)
+local CARD   = Color3.fromRGB(24, 26, 31)
+local ROW    = Color3.fromRGB(32, 35, 41)
+local ROW_HI = Color3.fromRGB(40, 44, 51)
+local GREEN  = Color3.fromRGB(62, 140, 80)
+local MINT   = Color3.fromRGB(122, 214, 140)
+local AMBER  = Color3.fromRGB(232, 160, 32)
+local RED    = Color3.fromRGB(198, 76, 68)
+local TXT    = Color3.fromRGB(236, 239, 244)
+local DIM    = Color3.fromRGB(133, 141, 153)
+local FAINT  = Color3.fromRGB(96, 103, 113)
+local HINT   = Color3.fromRGB(129, 182, 76)
+
+local W = 308
+local H_OPEN, H_SHUT = 404, 52
+
+----------------------------------------------------------------
+-- arrow
+----------------------------------------------------------------
+local function clearArrow()
+	local b = App.board
+	if b and type(b.setArrow) == "function" then
+		pcall(function()
+			b:setArrow(KEY, nil)
+			b:setTint(KEY, nil)
+		end)
+	end
+	shown = nil
+end
+
+local function refreshArrow(s, ply)
+	local want = nil
+	if CFG.arrows and s and not s.over and s:isMyTurn() and s.viewPly == ply
+		and best and bestPly == ply then
+		want = best
+	end
+	if want == shown then return end
+	clearArrow()
+	if not want then return end
+	local b = App.board
+	local from = Engine.algToIndex64(want:sub(1, 2))
+	local to = Engine.algToIndex64(want:sub(3, 4))
+	if not b or not from or not to then return end
+	shown = want
+	pcall(function()
+		b:setArrow(KEY, from, to, HINT, 0.12)
+		b:setTint(KEY, to, HINT, 0.26)
+	end)
+end
+
+----------------------------------------------------------------
+-- engine
+----------------------------------------------------------------
+local function play(uci)
+	local s = App.session
+	if not s or s.over or not s:isMyTurn() then return end
+	local from = Engine.algToIndex64(uci:sub(1, 2))
+	local to = Engine.algToIndex64(uci:sub(3, 4))
+	if not from or not to then return end
+	local before = #s.ucis
+	local ok = false
+	pcall(function()
+		ok = App.onBoardMove(from, to, PROMO[uci:sub(5, 5)] or 0, nil)
+	end)
+	if not ok or #s.ucis == before then
+		pcall(function() App.playMove(uci) end)
+	end
+end
+
+local function analyse(startFen, moves)
+	if CFG.source == "vortex" then
+		local ok, res = pcall(Vortex.analyse, startFen, moves, CFG.seconds, CFG.depth)
+		if ok and type(res) == "table" and res.best then return res end
+	end
+	local ok, res = pcall(Bot.analyse, startFen, moves, CFG.seconds, CFG.depth)
+	if ok and type(res) == "table" then return res end
+	return nil
+end
+
+local function sanOf(startFen, moves, uci)
+	local ok, san = pcall(function()
+		local e = Engine.new(startFen)
+		for _, u in ipairs(moves) do
+			local mv = e:moveFromUci(u)
+			if not mv then return nil end
+			e:play(mv)
+		end
+		local want = string.lower(uci)
+		for _, mv in e:legalMoves() do
+			local u = e:moveToUci(mv)
+			if u and string.lower(u) == want then return e:moveToSan(mv) end
+		end
+	end)
+	return ok and san or nil
+end
+
+----------------------------------------------------------------
+-- shell
+----------------------------------------------------------------
+local old = plr.PlayerGui:FindFirstChild("RCAssist")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RCAssist"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Parent = plr.PlayerGui
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(W, H_OPEN)
+panel.Position = UDim2.fromOffset(20, 96)
+panel.BackgroundColor3 = BG
+panel.BorderSizePixel = 0
+panel.Active = true
+panel.ClipsDescendants = true
+panel.Parent = gui
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
+
+local glow = Instance.new("UIStroke")
+glow.Color = Color3.fromRGB(70, 78, 90)
+glow.Thickness = 1
+glow.Transparency = 0.6
+glow.Parent = panel
+
+local edge = Instance.new("Frame")
+edge.Size = UDim2.fromOffset(3, H_OPEN)
+edge.BackgroundColor3 = AMBER
+edge.BorderSizePixel = 0
+edge.Parent = panel
+
+local head = Instance.new("Frame")
+head.Size = UDim2.fromOffset(W, 52)
+head.BackgroundTransparency = 1
+head.Active = true
+head.Parent = panel
+
+local badge = Instance.new("Frame")
+badge.Size = UDim2.fromOffset(30, 30)
+badge.Position = UDim2.fromOffset(12, 11)
+badge.BackgroundColor3 = CARD
+badge.BorderSizePixel = 0
+badge.Parent = head
+Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 9)
+
+local knight = Instance.new("ImageLabel")
+knight.Size = UDim2.fromOffset(18, 18)
+knight.Position = UDim2.fromOffset(6, 6)
+knight.BackgroundTransparency = 1
+knight.Image = "rbxassetid://7072720870"
+knight.ImageColor3 = MINT
+knight.Parent = badge
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.fromOffset(150, 16)
+title.Position = UDim2.fromOffset(50, 11)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = TXT
+title.Text = "ROCHESS"
+title.Parent = head
+
+local sig = Instance.new("Frame")
+sig.Size = UDim2.fromOffset(58, 16)
+sig.Position = UDim2.fromOffset(116, 12)
+sig.BackgroundColor3 = Color3.fromRGB(30, 44, 33)
+sig.BorderSizePixel = 0
+sig.Parent = head
+Instance.new("UICorner", sig).CornerRadius = UDim.new(1, 0)
+
+local sigTxt = Instance.new("TextLabel")
+sigTxt.Size = UDim2.fromOffset(58, 16)
+sigTxt.BackgroundTransparency = 1
+sigTxt.Font = Enum.Font.GothamBold
+sigTxt.TextSize = 9
+sigTxt.TextColor3 = MINT
+sigTxt.Text = "by adrin"
+sigTxt.Parent = sig
+
+local sub = Instance.new("TextLabel")
+sub.Size = UDim2.fromOffset(150, 12)
+sub.Position = UDim2.fromOffset(50, 27)
+sub.BackgroundTransparency = 1
+sub.Font = Enum.Font.Gotham
+sub.TextSize = 10
+sub.TextXAlignment = Enum.TextXAlignment.Left
+sub.TextColor3 = FAINT
+sub.Text = "engine assist"
+sub.Parent = head
+
+local dot = Instance.new("Frame")
+dot.Size = UDim2.fromOffset(7, 7)
+dot.Position = UDim2.fromOffset(232, 17)
+dot.BackgroundColor3 = DIM
+dot.BorderSizePixel = 0
+dot.Parent = head
+Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+local fold = Instance.new("TextButton")
+fold.Size = UDim2.fromOffset(24, 24)
+fold.Position = UDim2.fromOffset(270, 13)
+fold.BackgroundColor3 = CARD
+fold.BorderSizePixel = 0
+fold.AutoButtonColor = false
+fold.Font = Enum.Font.GothamBold
+fold.TextSize = 14
+fold.TextColor3 = DIM
+fold.Text = "\u{2013}"
+fold.Parent = head
+Instance.new("UICorner", fold).CornerRadius = UDim.new(0, 8)
+
+local body = Instance.new("Frame")
+body.Size = UDim2.fromOffset(W, H_OPEN - 52)
+body.Position = UDim2.fromOffset(0, 52)
+body.BackgroundTransparency = 1
+body.ClipsDescendants = true
+body.Parent = panel
+
+----------------------------------------------------------------
+-- widgets - every helper takes an explicit parent
+----------------------------------------------------------------
+local function mkLabel(parent, txt, x, y, w, h, size, color, bold)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromOffset(w, h)
+	t.Position = UDim2.fromOffset(x, y)
+	t.BackgroundTransparency = 1
+	t.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+	t.TextSize = size
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextYAlignment = Enum.TextYAlignment.Center
+	t.TextColor3 = color
+	t.Text = txt
+	t.Parent = parent
+	return t
+end
+
+local function mkCard(parent, y, h)
+	local c = Instance.new("Frame")
+	c.Size = UDim2.fromOffset(W - 24, h)
+	c.Position = UDim2.fromOffset(12, y)
+	c.BackgroundColor3 = CARD
+	c.BorderSizePixel = 0
+	c.Parent = parent
+	Instance.new("UICorner", c).CornerRadius = UDim.new(0, 10)
+	return c
+end
+
+local function mkSwitch(parent, x, y, get, set)
+	local track = Instance.new("TextButton")
+	track.Size = UDim2.fromOffset(40, 22)
+	track.Position = UDim2.fromOffset(x, y)
+	track.BackgroundColor3 = ROW_HI
+	track.BorderSizePixel = 0
+	track.AutoButtonColor = false
+	track.Text = ""
+	track.Parent = parent
+	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(16, 16)
+	knob.Position = UDim2.fromOffset(3, 3)
+	knob.BackgroundColor3 = DIM
+	knob.BorderSizePixel = 0
+	knob.Parent = track
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	local function paint()
+		local on = get()
+		track.BackgroundColor3 = on and GREEN or ROW_HI
+		knob.BackgroundColor3 = on and TXT or DIM
+		knob.Position = UDim2.fromOffset(on and 21 or 3, 3)
+	end
+	paint()
+
+	track.MouseButton1Click:Connect(function() set(not get()) end)
+	return paint
+end
+
+local function mkSeg(parent, x, y, w, h, leftTxt, rightTxt, get, set)
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromOffset(w, h)
+	f.Position = UDim2.fromOffset(x, y)
+	f.BackgroundColor3 = BG
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
+
+	local half = math.floor(w / 2) - 2
+	local function half_(x2, txt, val)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.fromOffset(half, h - 4)
+		b.Position = UDim2.fromOffset(x2, 2)
+		b.BackgroundColor3 = ROW_HI
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = false
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11
+		b.TextColor3 = DIM
+		b.Text = txt
+		b.Parent = f
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		b.MouseButton1Click:Connect(function() set(val) end)
+		return b
+	end
+
+	local a = half_(2, leftTxt, false)
+	local b = half_(half + 4, rightTxt, true)
+
+	local function paint()
+		local on = get()
+		a.BackgroundColor3 = on and ROW_HI or GREEN
+		a.TextColor3 = on and DIM or TXT
+		b.BackgroundColor3 = on and GREEN or ROW_HI
+		b.TextColor3 = on and TXT or DIM
+	end
+	paint()
+	return paint
+end
+
+local function rule(parent, y)
+	local r = Instance.new("Frame")
+	r.Size = UDim2.fromOffset(W - 24, 1)
+	r.Position = UDim2.fromOffset(12, y)
+	r.BackgroundColor3 = Color3.fromRGB(44, 48, 55)
+	r.BorderSizePixel = 0
+	r.Parent = parent
+end
+
+----------------------------------------------------------------
+-- content
+----------------------------------------------------------------
+local status = mkLabel(body, "idle", 14, 4, W - 28, 32, 12, Color3.fromRGB(196, 203, 213), false)
+status.TextWrapped = true
+status.TextYAlignment = Enum.TextYAlignment.Top
+
+local autoCard = mkCard(body, 42, 44)
+mkLabel(autoCard, "Autoplay", 10, 7, 150, 14, 12, TXT, true)
+mkLabel(autoCard, "plays the best move for you", 10, 24, 180, 13, 9, FAINT, false)
+local paintAuto = mkSwitch(autoCard, 230, 11, function() return CFG.auto end, function(v)
+	CFG.auto = v
+	if not v then clearArrow() end
+end)
+
+local playCard = mkCard(body, 92, 42)
+local playBtn = Instance.new("TextButton")
+playBtn.Size = UDim2.fromOffset(W - 44, 32)
+playBtn.Position = UDim2.fromOffset(10, 5)
+playBtn.BackgroundColor3 = GREEN
+playBtn.BorderSizePixel = 0
+playBtn.AutoButtonColor = false
+playBtn.Font = Enum.Font.GothamBold
+playBtn.TextSize = 12
+playBtn.TextColor3 = TXT
+playBtn.Text = "PLAY BEST MOVE"
+playBtn.Parent = playCard
+Instance.new("UICorner", playBtn).CornerRadius = UDim.new(0, 7)
+playBtn.MouseButton1Click:Connect(function()
+	if best then play(best) end
+end)
+
+local arrowCard = mkCard(body, 140, 44)
+mkLabel(arrowCard, "Hint arrow", 10, 7, 150, 14, 12, TXT, true)
+mkLabel(arrowCard, "green line on your turn only", 10, 24, 190, 13, 9, FAINT, false)
+local paintArrow = mkSwitch(arrowCard, 230, 11, function() return CFG.arrows end, function(v)
+	CFG.arrows = v
+	if not v then clearArrow() end
+end)
+
+rule(body, 190)
+
+mkLabel(body, "ENGINE", 12, 196, 80, 13, 9, FAINT, true)
+local paintEngine = mkSeg(body, 12, 212, W - 24, 30, "LOCAL", "VORTEX", function()
+	return CFG.source == "vortex"
+end, function(v)
+	CFG.source = v and "vortex" or "local"
+	best, bestPly, lastPly = nil, -1, -1
+end)
+
+rule(body, 250)
+
+mkLabel(body, "AUTOPLAY DELAY", 12, 256, 120, 13, 9, FAINT, true)
+local delayCard = mkCard(body, 272, 34)
+mkLabel(delayCard, "seconds", 10, 10, 50, 14, 10, DIM, false)
+local delayLbl = mkLabel(delayCard, string.format("%.1f", CFG.delay), 100, 7, 50, 20, 13, TXT, true)
+delayLbl.TextXAlignment = Enum.TextXAlignment.Center
+
+local function stepBtn(x, sign)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(26, 22)
+	b.Position = UDim2.fromOffset(x, 6)
+	b.BackgroundColor3 = ROW
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = false
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.TextColor3 = TXT
+	b.Text = sign
+	b.Parent = delayCard
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	b.MouseButton1Click:Connect(function()
+		CFG.delay = math.clamp(CFG.delay + (sign == "+" and 0.2 or -0.2), 0, 8)
+		delayLbl.Text = string.format("%.1f", CFG.delay)
+	end)
+end
+stepBtn(64, "-")
+stepBtn(154, "+")
+
+mkLabel(body, "End auto | Home arrow | PgUp hide", 12, 320, W - 24, 14, 9, Color3.fromRGB(92, 99, 109), false)
+
+----------------------------------------------------------------
+-- collapse + drag
+----------------------------------------------------------------
+local open = true
+local function setOpen(v)
+	open = v
+	body.Visible = v
+	fold.Text = v and "\u{2013}" or "+"
+	panel.Size = UDim2.fromOffset(W, v and H_OPEN or H_SHUT)
+	edge.Size = UDim2.fromOffset(3, v and H_OPEN or H_SHUT)
+end
+fold.MouseButton1Click:Connect(function() setOpen(not open) end)
+
+local drag, from, startPos = false, Vector2.zero, UDim2.fromOffset(0, 0)
+head.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true
+		from = Vector2.new(i.Position.X, i.Position.Y)
+		startPos = panel.Position
+	end
+end)
+head.InputChanged:Connect(function(i)
+	if not drag then return end
+	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+		panel.Position = UDim2.fromOffset(
+			startPos.X.Offset + (i.Position.X - from.X),
+			startPos.Y.Offset + (i.Position.Y - from.Y))
+	end
+end)
+head.InputEnded:Connect(function() drag = false end)
+
+UIS.InputBegan:Connect(function(i, processed)
+	if processed or UIS:GetFocusedTextBox() then return end
+	if i.KeyCode == Enum.KeyCode.End then
+		CFG.auto = not CFG.auto
+		if not CFG.auto then clearArrow() end
+	elseif i.KeyCode == Enum.KeyCode.Home then
+		CFG.arrows = not CFG.arrows
+		if not CFG.arrows then clearArrow() end
+	elseif i.KeyCode == Enum.KeyCode.PageUp then
+		gui.Enabled = not gui.Enabled
+	end
+end)
+
+----------------------------------------------------------------
+-- loop
+----------------------------------------------------------------
+task.spawn(function()
+	while gui.Parent do
+		paintAuto()
+		paintArrow()
+		paintEngine()
+
+		local s = App.session
+		local ply = s and #s.ucis or -1
+		local sid = s and (s.id or s.startFen) or nil
+
+		if s and sid ~= sessionId then
+			sessionId = sid
+			best, bestPly, lastPly = nil, -1, -1
+		end
+
+		if s and ply ~= lastPly then
+			lastPly = ply
+			best, bestPly = nil, -1
+			clearArrow()
+			if not busy and not s.over then
+				busy = true
+				local fen = s.startFen
+				local moves = table.clone(s.ucis)
+				local want = ply
+				task.spawn(function()
+					local res = analyse(fen, moves)
+					busy = false
+					local live = App.session
+					if not live or #live.ucis ~= want then
+						lastPly = -1
+						return
+					end
+					if not res or not res.best then
+						status.Text = "engine failed"
+						return
+					end
+					best = res.best
+					bestPly = want
+					if live:isMyTurn() then
+						status.Text = string.format("%s   depth %d",
+							sanOf(fen, moves, res.best) or res.best, tonumber(res.depth) or 0)
+					end
+				end)
+			end
+		end
+
+		if s then
+			refreshArrow(s, ply)
+
+			if CFG.auto and best and bestPly == ply and not busy and not s.over
+				and s:isMyTurn() and s.viewPly == ply then
+				local mv, atPly = best, ply
+				task.wait(CFG.delay)
+				if App.session == s and #s.ucis == atPly and not s.over and s:isMyTurn() then
+					play(mv)
+				end
+			elseif s.over then
+				status.Text = "game over"
+			elseif not s:isMyTurn() then
+				status.Text = "waiting - opponent to move"
+			elseif busy then
+				status.Text = "thinking"
+			elseif not best then
+				status.Text = "your move"
+			end
+
+			playBtn.BackgroundColor3 = (s:isMyTurn() and best) and GREEN or ROW
+
+			if s.over then
+				dot.BackgroundColor3 = RED
+				edge.BackgroundColor3 = RED
+			elseif s:isMyTurn() then
+				dot.BackgroundColor3 = best and GREEN or AMBER
+				edge.BackgroundColor3 = AMBER
+			else
+				dot.BackgroundColor3 = DIM
+				edge.BackgroundColor3 = Color3.fromRGB(52, 56, 64)
+			end
+		else
+			status.Text = "no game running"
+			dot.BackgroundColor3 = DIM
+			edge.BackgroundColor3 = Color3.fromRGB(52, 56, 64)
+			playBtn.BackgroundColor3 = ROW
+			clearArrow()
+		end
+
+		task.wait(0.1)
+	end
+end)
+
+print("[rc-assist] v5.3 by adrin'")
