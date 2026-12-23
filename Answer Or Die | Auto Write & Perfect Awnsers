@@ -1,0 +1,1060 @@
+--[[
+=========================================================
+   ANSWER OR DIE  |  PERFECT ANSWER HELPER  |  Samira
+---------------------------------------------------------
+   NOTES:
+   Script made by Adrin and awnsers may sometimes be wrong
+   depending on your executer.
+
+   >>> YOU NEED TO PRESS OKAY TO LOAD THE SCRIPT <<<
+=========================================================
+]]
+-- OFF / SHOW / AUTO | Q = force detect | R-SHIFT = hide/show | answer DB = 498 questions
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local lp = Players.LocalPlayer
+
+print("[diag] AoD perfect-answer boot")
+
+-- ============ LOAD GATE (notes pop up, press OKAY to load) ============
+local noteGui = Instance.new("ScreenGui")
+noteGui.Name = "AoDNotes"
+noteGui.ResetOnSpawn = false
+noteGui.DisplayOrder = 999
+noteGui.Parent = lp:WaitForChild("PlayerGui")
+
+local notePanel = Instance.new("Frame")
+notePanel.Size = UDim2.new(0, 320, 0, 212)
+notePanel.Position = UDim2.new(0.5, -160, 0.5, -106)
+notePanel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+notePanel.BorderSizePixel = 0
+notePanel.Active = true
+notePanel.Draggable = true
+notePanel.ClipsDescendants = true
+notePanel.Parent = noteGui
+
+local noteGrad = Instance.new("UIGradient")
+noteGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(19, 23, 34)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 8, 13)),
+}
+noteGrad.Rotation = 90
+noteGrad.Parent = notePanel
+
+local noteCorner = Instance.new("UICorner")
+noteCorner.CornerRadius = UDim.new(0, 12)
+noteCorner.Parent = notePanel
+
+local noteStroke = Instance.new("UIStroke")
+noteStroke.Color = Color3.fromRGB(0, 255, 140)
+noteStroke.Thickness = 1.5
+noteStroke.Transparency = 0.25
+noteStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+noteStroke.Parent = notePanel
+
+local noteHeader = Instance.new("Frame")
+noteHeader.Size = UDim2.new(1, 0, 0, 26)
+noteHeader.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+noteHeader.BorderSizePixel = 0
+noteHeader.Parent = notePanel
+
+local noteHeaderGrad = Instance.new("UIGradient")
+noteHeaderGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 26, 36)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 22, 46)),
+}
+noteHeaderGrad.Rotation = 15
+noteHeaderGrad.Parent = noteHeader
+
+local noteTitle = Instance.new("TextLabel")
+noteTitle.Size = UDim2.new(1, -80, 1, 0)
+noteTitle.Position = UDim2.new(0, 11, 0, 0)
+noteTitle.BackgroundTransparency = 1
+noteTitle.Text = "NOTES"
+noteTitle.TextColor3 = Color3.new(1, 1, 1)
+noteTitle.Font = Enum.Font.GothamBlack
+noteTitle.TextSize = 13
+noteTitle.TextXAlignment = Enum.TextXAlignment.Left
+noteTitle.Parent = noteHeader
+
+local noteTitleGrad = Instance.new("UIGradient")
+noteTitleGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 255, 140)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 200, 255)),
+}
+noteTitleGrad.Parent = noteTitle
+
+local noteBadge = Instance.new("TextLabel")
+noteBadge.Size = UDim2.new(0, 62, 0, 16)
+noteBadge.Position = UDim2.new(1, -71, 0, 5)
+noteBadge.BackgroundColor3 = Color3.fromRGB(0, 255, 140)
+noteBadge.BackgroundTransparency = 0.87
+noteBadge.Text = "READ ME"
+noteBadge.TextColor3 = Color3.fromRGB(0, 255, 140)
+noteBadge.Font = Enum.Font.GothamBold
+noteBadge.TextSize = 9
+noteBadge.Parent = noteHeader
+
+local noteBadgeCorner = Instance.new("UICorner")
+noteBadgeCorner.CornerRadius = UDim.new(0, 4)
+noteBadgeCorner.Parent = noteBadge
+
+local function noteRow(y, labelText, valueText, valueColor, valueHeight)
+    local rowLabel = Instance.new("TextLabel")
+    rowLabel.Size = UDim2.new(0, 84, 0, 14)
+    rowLabel.Position = UDim2.new(0, 12, 0, y)
+    rowLabel.BackgroundTransparency = 1
+    rowLabel.Text = labelText
+    rowLabel.TextColor3 = Color3.fromRGB(108, 120, 142)
+    rowLabel.Font = Enum.Font.GothamBold
+    rowLabel.TextSize = 9
+    rowLabel.TextXAlignment = Enum.TextXAlignment.Left
+    rowLabel.Parent = notePanel
+
+    local rowValue = Instance.new("TextLabel")
+    rowValue.Size = UDim2.new(1, -110, 0, valueHeight or 14)
+    rowValue.Position = UDim2.new(0, 100, 0, y)
+    rowValue.BackgroundTransparency = 1
+    rowValue.Text = valueText
+    rowValue.TextColor3 = valueColor
+    rowValue.Font = Enum.Font.Gotham
+    rowValue.TextSize = 12
+    rowValue.TextWrapped = true
+    rowValue.TextXAlignment = Enum.TextXAlignment.Left
+    rowValue.TextYAlignment = Enum.TextYAlignment.Top
+    rowValue.Parent = notePanel
+
+    return rowLabel, rowValue
+end
+
+noteRow(34, "MADE BY", "Adrin", Color3.fromRGB(0, 255, 140), 16)
+noteRow(60, "ACCURACY", "Answers may sometimes be wrong depending on your executor.", Color3.fromRGB(198, 206, 220), 32)
+noteRow(102, "TO START", "Press OKAY below.", Color3.new(1, 1, 1), 16)
+
+local noteDivider = Instance.new("Frame")
+noteDivider.Size = UDim2.new(1, -24, 0, 1)
+noteDivider.Position = UDim2.new(0, 12, 1, -56)
+noteDivider.BackgroundColor3 = Color3.fromRGB(0, 255, 140)
+noteDivider.BackgroundTransparency = 0.8
+noteDivider.BorderSizePixel = 0
+noteDivider.Parent = notePanel
+
+local okBtn = Instance.new("TextButton")
+okBtn.Size = UDim2.new(1, -24, 0, 30)
+okBtn.Position = UDim2.new(0, 12, 1, -44)
+okBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+okBtn.Text = "OKAY"
+okBtn.TextColor3 = Color3.new(1, 1, 1)
+okBtn.Font = Enum.Font.GothamBold
+okBtn.TextSize = 13
+okBtn.Parent = notePanel
+
+local okGrad = Instance.new("UIGradient")
+okGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 200, 120)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 130, 190)),
+}
+okGrad.Rotation = 20
+okGrad.Parent = okBtn
+
+local okCorner = Instance.new("UICorner")
+okCorner.CornerRadius = UDim.new(0, 7)
+okCorner.Parent = okBtn
+
+local accepted = false
+okBtn.MouseButton1Click:Connect(function()
+    accepted = true
+    noteGui:Destroy()
+end)
+
+while not accepted do
+    task.wait(0.05)
+end
+
+print("[diag] notes accepted - loading")
+
+-- ============ ANSWER DATABASE (longest accepted answer per question) ============
+local DB = {
+    ["10 longest rivers"] = "Mississippimissouri",
+    ["activity boots"] = "Tactical Operations",
+    ["ancient civilization"] = "Chinese Shang dynasty",
+    ["animal can fly"] = "Peregrine Falcon",
+    ["animal starts with b"] = "Brownheaded Cowbird",
+    ["animal starts with c"] = "Caterpillar",
+    ["animal starts with l"] = "Leopard",
+    ["animal walks slowly"] = "Caterpillar",
+    ["animal legs menu"] = "Chicken",
+    ["animal shell"] = "Leatherback Sea Turtle",
+    ["animal antlers horns"] = "Great One Horned Rhinoceros",
+    ["animal no legs"] = "Indonesian Speckled Carpetshark",
+    ["another word garbage"] = "Non biodegradable",
+    ["athletics event"] = "Steeplechase",
+    ["author 19th century"] = "Elizabeth Barrett Browning",
+    ["ball smaller baseball"] = "Ping Pong Ball",
+    ["billionaire"] = "Francoise Bettencourt Meyers",
+    ["biological kingdom"] = "Animalia",
+    ["bird cant fly"] = "Inaccessible Island Rail",
+    ["body water smaller sea"] = "Lagoon",
+    ["body part face"] = "Forehead",
+    ["body part grows hair"] = "Forehead",
+    ["body system"] = "Integumentary system",
+    ["bone human body"] = "Occipital bone",
+    ["book george orwell"] = "Down and Out in Paris and London",
+    ["book bible"] = "1 Thessalonians",
+    ["branch mathematics"] = "Mathematical logic",
+    ["breakfast food"] = "Bacon Eggs and Cheese Burrito",
+    ["breed dog"] = "Labrador Retriever",
+    ["capital city africa"] = "Antananarivo",
+    ["capital city asia"] = "Kuala Lumpur",
+    ["capital city europe"] = "Andorra la Vella",
+    ["capital city us state"] = "Jefferson City",
+    ["cheese"] = "Formatge de l'Alt Urgell i la Cerdanya",
+    ["chemical compound human body"] = "Calcium carbonate",
+    ["chemical state matter"] = "Bose-Einstein condensate",
+    ["chess piece"] = "Bishop",
+    ["chinese zodiac animal"] = "Rooster",
+    ["city canada"] = "Charlottetown",
+    ["city hosted summer olympics"] = "Rio de Janeiro",
+    ["city lies equator"] = "Libreville",
+    ["classical element"] = "Aether",
+    ["classroom object"] = "Interactive Whiteboard",
+    ["color in the rainbow"] = "Purple",
+    ["composer romantic era"] = "Pyotr Ilyich Tchaikovsky",
+    ["constellation"] = "Capricornus",
+    ["continent"] = "South America",
+    ["country asia"] = "United Arab Emirates",
+    ["country eu"] = "Netherlands",
+    ["country island"] = "East Timor (Timor-Leste)",
+    ["country land border china"] = "Afghanistan",
+    ["country speaks french"] = "Democratic Republic of the Congo",
+    ["country speaks spanish"] = "Democratic Republic of the Congo",
+    ["country starts with b"] = "Bosnia and Herzegovina",
+    ["country starts with a"] = "Antigua and Barbuda",
+    ["country euro"] = "Netherlands",
+    ["country largest populations"] = "United States of America",
+    ["country stars flag"] = "Federated States of Micronesia",
+    ["creature lays eggs"] = "Amphibians",
+    ["cryptocurrency"] = "Binance Coin",
+    ["day of the week"] = "Quarta-feira",
+    ["dessert kids like"] = "Chocolate Chip Cookie Dough Ice Cream",
+    ["disney character"] = "Vanellope von Schweetz",
+    ["disney movie"] = "The Chronicles of Narnia The Lion The Witch And The Wardrobe",
+    ["drink"] = "Mountain Valley Spring Water",
+    ["electronic device"] = "Playstation Controller",
+    ["element"] = "Rutherfordium",
+    ["element periodic table one letter symbol"] = "Phosphorus",
+    ["emergency service"] = "Mountain Rescue",
+    ["emotion felt"] = "Schadenfreude",
+    ["european river"] = "Dniester",
+    ["famous battle history"] = "Battle of Thermopylae",
+    ["famous broadway musical"] = "The Phantom of the Opera",
+    ["famous classical composer"] = "Pyotr Ilyich Tchaikovsky",
+    ["famous desert"] = "Great Victoria Desert",
+    ["famous explorer"] = "Christopher Columbus",
+    ["famous female author"] = "Charlotte Bronte",
+    ["famous female scientist"] = "Emmanuelle Charpentier",
+    ["famous french author"] = "Simone de Beauvoir",
+    ["famous greek philosopher"] = "Zeno of Elea",
+    ["famous inventor"] = "Alexander Graham Bell",
+    ["famous japanese food"] = "Tamago Kake Gohan",
+    ["famous jazz musician"] = "Dizzy Gillespie",
+    ["famous magician"] = "Harry Blackstone Sr.",
+    ["famous opera"] = "The Marriage of Figaro",
+    ["painting leonardo da vinci"] = "Adoration of the Magi",
+    ["painting vincent van gogh"] = "Self-Portrait with Bandaged Ear",
+    ["famous renaissance artist"] = "Leonardo da Vinci",
+    ["famous river"] = "Mississippi",
+    ["famous roblox youtuber"] = "Inquisitormaster",
+    ["famous roman emperor"] = "Septimius Severus",
+    ["science fiction writer"] = "Robert Heinlein",
+    ["famous scientist 20th century"] = "Robert Oppenheimer",
+    ["famous ship history"] = "USS Enterprise (CV-6)",
+    ["sport played in teams"] = "American Football",
+    ["famous tower"] = "Big Ben (Elizabeth Tower)",
+    ["famous violinist"] = "Anne-Sophie Mutter",
+    ["famous world landmark"] = "Empire State Building",
+    ["famous world religion"] = "Zoroastrianism",
+    ["farmyard animal"] = "Herding Dog",
+    ["fast food place"] = "Freddy's Frozen Custard and Steakburgers",
+    ["fastest animals"] = "Peregrine Falcon",
+    ["finding nemo character"] = "Philip Sherman",
+    ["flying animal"] = "Western Honey Bee",
+    ["food allergic"] = "Peanut Butter",
+    ["food starts with p"] = "Passion Fruit",
+    ["four seasons"] = "Summer",
+    ["frozen character"] = "Duke of Weselton",
+    ["gaming console"] = "Super Nintendo Entertainment System",
+    ["ice cream flavor"] = "Chocolate Chip Cookie Dough Ice Cream",
+    ["ivy league university"] = "University of Pennsylvania",
+    ["kitchen appliance"] = "Instant Hot Water Dispenser",
+    ["language spoken africa"] = "Kinyarwanda",
+    ["language non latin alphabet"] = "Devanagari",
+    ["literary genre"] = "Historical fiction",
+    ["mario character"] = "Baby Princess Rosalina",
+    ["marvel superhero"] = "Captain America",
+    ["material metal"] = "Magnesium",
+    ["month 31 days"] = "December",
+    ["mountain range"] = "Appalachian Mountains",
+    ["movie stanley kubrick"] = "2001 A Space Odyssey",
+    ["movie streaming platform"] = "Amazon Prime Video",
+    ["music genre"] = "Progressive Rock",
+    ["music listening device"] = "Beats Headphones",
+    ["musical instrument"] = "Orchestral Bells",
+    ["instrument string family"] = "Double bass",
+    ["musical scale mode"] = "Pentatonic scale",
+    ["mythological creature"] = "Thunderbird",
+    ["name a cheese"] = "Formatge de l'Alt Urgell i la Cerdanya",
+    ["name a disney movie"] = "High School Musical",
+    ["name a gaming console"] = "Playstation 5",
+    ["name a shape"] = "Parallelogram",
+    ["name a snake"] = "Western Diamondback Rattlesnake",
+    ["natural disaster"] = "Underwater Volcanic Eruption",
+    ["natural hair color"] = "Strawberry Blonde",
+    ["nobel peace prize winner"] = "Martin Luther King Jr.",
+    ["nobel prize category"] = "Economic Sciences",
+    ["noble gas"] = "Oganesson",
+    ["object tells time"] = "Limestone Egyptian Waterclock",
+    ["ocean"] = "North Atlantic Ocean",
+    ["official language united nations"] = "Spanish",
+    ["one of the four seasons"] = "Autumn",
+    ["organ"] = "Mucosa Associated Lymphatic Tissue",
+    ["overwatch character"] = "Jean-Baptiste Augustine",
+    ["part of a car"] = "Front steering and suspension",
+    ["part of the brain"] = "Medulla oblongata",
+    ["part of the head"] = "Forehead",
+    ["human digestive system"] = "Large intestine",
+    ["philosopher enlightenment"] = "Jean-Jacques Rousseau",
+    ["phineas and ferb character"] = "Doctor Heinz Doofenshmirtz",
+    ["phobia"] = "Hippopotomonstrosesquippedaliophobia",
+    ["phone brand"] = "Guangdong Oppo Mobile Telecommunications Corporation Limited",
+    ["piece of furniture"] = "Organic Light Emitting Diode Television",
+    ["pixar movie"] = "Buzz Lightyear of Star Command The Adventure Begins",
+    ["planet solar system"] = "Neptune",
+    ["pokemon"] = "Fletchinder",
+    ["polygon nine more sides"] = "Icosikaitetragon",
+    ["popular board game"] = "Monopoly Electronic Banking Edition",
+    ["popular christmas song"] = "What Can You Get A Wookiee For Christmas When He Already Owns A Comb",
+    ["popular electronic device"] = "Playstation Controller",
+    ["popular fruit"] = "Black Raspberry",
+    ["popular game roblox"] = "Thestrongestbattlegrounds",
+    ["popular superhero"] = "Captain America",
+    ["popular supervillain"] = "Doctor Octopus",
+    ["popular tourist destination"] = "The Great Wall of China",
+    ["popular vegetable"] = "Cauliflower",
+    ["prime number"] = "101",
+    ["programming concept"] = "Aspect-oriented programming",
+    ["programming framework"] = "RubyonRails",
+    ["programming language"] = "JavaScript",
+    ["red fruit"] = "Red Passionfruit",
+    ["room in a house"] = "Master Bedroom",
+    ["santa reindeer"] = "Rudolph",
+    ["santas reindeer"] = "Rudolph",
+    ["school subject"] = "International Baccalaureate Middle Years Programme",
+    ["scooby doo character"] = "Norville Shaggy Rogers",
+    ["sea animal"] = "Sea cucumber",
+    ["sea borders europe"] = "Mediterranean Sea",
+    ["seven colors rainbow"] = "Violet",
+    ["shakespeare play"] = "A Midsummer Nights Dream",
+    ["shakespearean comedy"] = "A Midsummer Night's Dream",
+    ["shakespearean tragedy"] = "Antony and Cleopatra",
+    ["shape 2d"] = "Paragyratediminishedrhombicosidodecahedron",
+    ["social media app"] = "Facebookmessenger",
+    ["soda drink"] = "Monster Energy Drink",
+    ["something in a classroom"] = "Supplementary Reading Materials",
+    ["something in space"] = "Cosmic Microwave Background Gravitationally Rounded Objects",
+    ["something inside your mouth"] = "Wisdom Teeth",
+    ["something living underground"] = "Burrowing Owl",
+    ["something made of milk"] = "Milk Chocolate",
+    ["something people wear"] = "Contact Lense",
+    ["something round"] = "Watermelon",
+    ["something sharp"] = "Japanese Cleaver",
+    ["something that goes up"] = "Atmospheric Pollution Levels",
+    ["something that is cold"] = "Chocolate Ice Cream",
+    ["something we know"] = "Copy and Paste",
+    ["something with roots"] = "Medium Density Fiberboard",
+    ["something with webbed feet"] = "Albat Rosses",
+    ["something with wheels"] = "Wheelchair Accessible Seating",
+    ["something you can climb"] = "Jomolhari Chomolhari",
+    ["something you can sit on"] = "Rocking Chair",
+    ["something you do at school"] = "Physical Education",
+    ["something you do in your sleep"] = "Sleep Paralysis",
+    ["something you eat with"] = "Ice Cream Spoon",
+    ["something you eat with your hands"] = "Chicken Nuggets",
+    ["something you find in a bathtub"] = "Electric Toothbrush",
+    ["something you find in a cave"] = "Underground Waterfall",
+    ["something you find on pizza"] = "Mozzarella Cheese",
+    ["something you might drink"] = "Mango Pineapple Coconut Smoothie",
+    ["something you see at a playground"] = "Drinking Fountain",
+    ["sonic the hedgehog character"] = "Shadow the Hedgehog",
+    ["south american capital city"] = "Buenos Aires",
+    ["sport beginning with f"] = "Five Pin Bowling",
+    ["sport involving water"] = "Stand Up Paddleboarding",
+    ["sport winter olympics"] = "Short track speed skating",
+    ["sport uses a board"] = "Stand Up Paddleboarding",
+    ["sport with goalposts"] = "Underwater Ice Hockey",
+    ["subatomic particle"] = "Strange quark",
+    ["superpower"] = "Electricity Control",
+    ["swimming technique"] = "Elementary Backstroke",
+    ["thing in a bedroom"] = "Flat Screen Television Remote",
+    ["thing in a schoolbag"] = "Scientific Calculator",
+    ["top roblox game"] = "Survive and Kill the Killers in Area 51",
+    ["topping hamburger"] = "American Cheese",
+    ["type of bear"] = "North American Black Bear",
+    ["type of candy"] = "Sour Patch Kids",
+    ["type of cloud"] = "Stratocumulus",
+    ["type of coffee"] = "Starbucks Unicorn Frappuccino",
+    ["type of galaxy"] = "Barred spiral galaxy",
+    ["type of insurance"] = "Employment Practices Liability",
+    ["type of snake"] = "Western Diamondback Rattlesnake",
+    ["type of transport"] = "Underground Funicular",
+    ["type of tree"] = "Cherry Blossom",
+    ["type of triangle"] = "Equiangular triangle",
+    ["type of weather"] = "Thunderstorm",
+    ["us federal holiday"] = "Martin Luther King Jr. Day",
+    ["us military branch"] = "Marine Corps",
+    ["us national park"] = "Great Smoky Mountains",
+    ["us president 20th century"] = "Franklin D. Roosevelt",
+    ["us state beginning with a"] = "Arkansas",
+    ["us state borders atlantic"] = "North Carolina",
+    ["us state borders great lakes"] = "Pennsylvania",
+    ["supreme court justice"] = "Sandra Day O'Connor",
+    ["us territory"] = "Northern Mariana Islands",
+    ["us vice president"] = "Nelson Rockefeller",
+    ["unit measurement metric"] = "Centimeter",
+    ["video game character"] = "Baby Princess Rosalina",
+    ["video game genre"] = "First Person Shooter",
+    ["viral infection"] = "Influenza",
+    ["word rhymes election"] = "Incomprehension",
+    ["workshop tool"] = "Cable Stripping Machine",
+    ["world capital starts with b"] = "Buenos Aires",
+    ["worlds coldest countries"] = "United States of America",
+    ["worlds hottest countries"] = "Democratic Republic of the Congo",
+    ["popular car colors"] = "Orange",
+    ["youtuber"] = "Daily Dose of Internet",
+
+    -- ===== exact question phrasings (full list) =====
+    ["name one of the 10 longest rivers"] = "Mississippimissouri",
+    ["name an activity for which you wear boots"] = "Tactical Operations",
+    ["name an ancient civilization"] = "Chinese Shang dynasty",
+    ["name an animal that can fly"] = "Peregrine Falcon",
+    ["name an animal that starts with b"] = "Brownheaded Cowbird",
+    ["name an animal that starts with c"] = "Caterpillar",
+    ["name an animal that starts with l"] = "Leopard",
+    ["name an animal that walks slowly"] = "Caterpillar",
+    ["name an animal whose legs are on a menu"] = "Chicken",
+    ["name an animal with a shell"] = "Leatherback Sea Turtle",
+    ["name an animal with antlers horns"] = "Great One Horned Rhinoceros",
+    ["name an animal with no legs"] = "Indonesian Speckled Carpetshark",
+    ["name another word for garbage"] = "Non biodegradable",
+    ["name an athletics event"] = "Steeplechase",
+    ["name an author who wrote in the 19th century"] = "Elizabeth Barrett Browning",
+    ["name a ball smaller than a baseball"] = "Ping Pong Ball",
+    ["name a billionaire"] = "Francoise Bettencourt Meyers",
+    ["name a biological kingdom"] = "Animalia",
+    ["name a bird that can t fly"] = "Inaccessible Island Rail",
+    ["name a body of water smaller than a sea"] = "Lagoon",
+    ["name a body part on your face"] = "Forehead",
+    ["name a body part that grows hair"] = "Forehead",
+    ["name a body system in the human body"] = "Integumentary system",
+    ["name a bone found in the human body"] = "Occipital bone",
+    ["name a book by george orwell"] = "Down and Out in Paris and London",
+    ["name a book from the bible"] = "1 Thessalonians",
+    ["name a branch of mathematics"] = "Mathematical logic",
+    ["name a breakfast food"] = "Bacon Eggs and Cheese Burrito",
+    ["name a breed of dog"] = "Labrador Retriever",
+    ["name a capital city in africa"] = "Antananarivo",
+    ["name a capital city in asia"] = "Kuala Lumpur",
+    ["name a capital city in europe"] = "Andorra la Vella",
+    ["name a capital city of any u s state"] = "Jefferson City",
+    ["name a cheese weird cheese"] = "Formatge de l'Alt Urgell i la Cerdanya",
+    ["name a chemical compound found in the human body"] = "Calcium carbonate",
+    ["name a chemical state of matter"] = "Bose-Einstein condensate",
+    ["name a chess piece"] = "Bishop",
+    ["name a chinese zodiac animal"] = "Rooster",
+    ["name a city in canada"] = "Charlottetown",
+    ["name a city that has hosted the summer olympics"] = "Rio de Janeiro",
+    ["name a city that lies on the equator"] = "Libreville",
+    ["name a classical element from ancient philosophy"] = "Aether",
+    ["name a classroom object"] = "Interactive Whiteboard",
+    ["name a composer from the romantic era"] = "Pyotr Ilyich Tchaikovsky",
+    ["name a constellation in the night sky"] = "Capricornus",
+    ["name a continent"] = "South America",
+    ["name a country in asia"] = "United Arab Emirates",
+    ["name a country in the eu"] = "Netherlands",
+    ["name a country located on an island"] = "East Timor (Timor-Leste)",
+    ["name a country that has at least one land border with china"] = "Afghanistan",
+    ["name a country that speaks french"] = "Democratic Republic of the Congo",
+    ["name a country that speaks spanish"] = "Democratic Republic of the Congo",
+    ["name a country that starts with the letter b"] = "Bosnia and Herzegovina",
+    ["name a country that starts with the letter a"] = "Antigua and Barbuda",
+    ["name a country that uses the euro as its official currency"] = "Netherlands",
+    ["name a country with one of the 10 largest populations"] = "United States of America",
+    ["name a country with stars on its flag"] = "Federated States of Micronesia",
+    ["name a creature that lays eggs"] = "Amphibians",
+    ["name a cryptocurrency"] = "Binance Coin",
+    ["name a day of the week"] = "Quarta-feira",
+    ["name a dessert kids like"] = "Chocolate Chip Cookie Dough Ice Cream",
+    ["name a disney character"] = "Vanellope von Schweetz",
+    ["name a drink"] = "Mountain Valley Spring Water",
+    ["name an element"] = "Rutherfordium",
+    ["name an element on the periodic table with a one letter chemical symbol"] = "Phosphorus",
+    ["name an emergency service"] = "Mountain Rescue",
+    ["name an emotion you have felt"] = "Schadenfreude",
+    ["name a european river"] = "Dniester",
+    ["name a famous battle in history"] = "Battle of Thermopylae",
+    ["name a famous broadway musical"] = "The Phantom of the Opera",
+    ["name a famous classical composer"] = "Pyotr Ilyich Tchaikovsky",
+    ["name a famous desert"] = "Great Victoria Desert",
+    ["name a famous explorer"] = "Christopher Columbus",
+    ["name a famous female author"] = "Charlotte Bronte",
+    ["name a famous female scientist"] = "Emmanuelle Charpentier",
+    ["name a famous french author"] = "Simone de Beauvoir",
+    ["name a famous greek philosopher"] = "Zeno of Elea",
+    ["name a famous inventor"] = "Alexander Graham Bell",
+    ["name a famous japanese food"] = "Tamago Kake Gohan",
+    ["name a famous jazz musician"] = "Dizzy Gillespie",
+    ["name a famous magician or illusionist"] = "Harry Blackstone Sr.",
+    ["name a famous opera"] = "The Marriage of Figaro",
+    ["name a famous painting by leonardo da vinci"] = "Adoration of the Magi",
+    ["name a famous painting by vincent van gogh"] = "Self-Portrait with Bandaged Ear",
+    ["name a famous renaissance artist"] = "Leonardo da Vinci",
+    ["name a famous river"] = "Mississippi",
+    ["name a famous roblox youtuber"] = "Inquisitormaster",
+    ["name a famous roman emperor"] = "Septimius Severus",
+    ["name a famous science fiction writer"] = "Robert Heinlein",
+    ["name a famous scientist from the 20th century"] = "Robert Oppenheimer",
+    ["name a famous ship in history"] = "USS Enterprise (CV-6)",
+    ["name a famous sport that is played in teams"] = "American Football",
+    ["name a famous tower"] = "Big Ben (Elizabeth Tower)",
+    ["name a famous violinist"] = "Anne-Sophie Mutter",
+    ["name a famous world landmark"] = "Empire State Building",
+    ["name a famous world religion"] = "Zoroastrianism",
+    ["name a farmyard animal"] = "Herding Dog",
+    ["name a fast food place"] = "Freddy's Frozen Custard and Steakburgers",
+    ["name one of the fastest animals"] = "Peregrine Falcon",
+    ["name a finding nemo character"] = "Philip Sherman",
+    ["name a food many are allergic to"] = "Peanut Butter",
+    ["name a food that starts with the letter p"] = "Passion Fruit",
+    ["name a frozen character"] = "Duke of Weselton",
+    ["name an ice cream flavor"] = "Chocolate Chip Cookie Dough Ice Cream",
+    ["name an ivy league university"] = "University of Pennsylvania",
+    ["name a kitchen appliance"] = "Instant Hot Water Dispenser",
+    ["name a language spoken in africa"] = "Kinyarwanda",
+    ["name a language that uses a non latin alphabet"] = "Devanagari",
+    ["name a literary genre"] = "Historical fiction",
+    ["name a mario character"] = "Baby Princess Rosalina",
+    ["name a marvel superhero"] = "Captain America",
+    ["name a material classified as a metal"] = "Magnesium",
+    ["name any month that has 31 days"] = "December",
+    ["name a mountain range"] = "Appalachian Mountains",
+    ["name a movie directed by stanley kubrick"] = "2001 A Space Odyssey",
+    ["name a movie streaming platform"] = "Amazon Prime Video",
+    ["name a music genre"] = "Progressive Rock",
+    ["name a music listening device"] = "Beats Headphones",
+    ["name a musical instrument"] = "Orchestral Bells",
+    ["name a musical instrument in the string family"] = "Double bass",
+    ["name a musical scale or mode"] = "Pentatonic scale",
+    ["name a mythological creature"] = "Thunderbird",
+    ["name a natural disaster"] = "Underwater Volcanic Eruption",
+    ["name any natural hair color"] = "Strawberry Blonde",
+    ["name a nobel peace prize winner"] = "Martin Luther King Jr.",
+    ["name a nobel prize category"] = "Economic Sciences",
+    ["name a noble gas"] = "Oganesson",
+    ["name an object that tells time"] = "Limestone Egyptian Waterclock",
+    ["name an ocean"] = "North Atlantic Ocean",
+    ["name an official language of the united nations"] = "Spanish",
+    ["name an organ"] = "Mucosa Associated Lymphatic Tissue",
+    ["name an overwatch character"] = "Jean-Baptiste Augustine",
+    ["name a part of a car"] = "Front steering and suspension",
+    ["name a part of the brain"] = "Medulla oblongata",
+    ["name any part of the head"] = "Forehead",
+    ["name a part of the human digestive system"] = "Large intestine",
+    ["name a philosopher from the enlightenment era"] = "Jean-Jacques Rousseau",
+    ["name a phineas and ferb character"] = "Doctor Heinz Doofenshmirtz",
+    ["name a phobia"] = "Hippopotomonstrosesquippedaliophobia",
+    ["name a phone brand"] = "Guangdong Oppo Mobile Telecommunications Corporation Limited",
+    ["name a piece of furniture"] = "Organic Light Emitting Diode Television",
+    ["name a pixar movie"] = "Buzz Lightyear of Star Command The Adventure Begins",
+    ["name a planet that is part of our solar system"] = "Neptune",
+    ["name a pok mon"] = "Fletchinder",
+    ["name a polygon with nine or more sides"] = "Icosikaitetragon",
+    ["name a popular board game"] = "Monopoly Electronic Banking Edition",
+    ["name a popular christmas song"] = "What Can You Get A Wookiee For Christmas When He Already Owns A Comb",
+    ["name a popular electronic device"] = "Playstation Controller",
+    ["name a popular fruit"] = "Black Raspberry",
+    ["name a popular game on roblox"] = "Thestrongestbattlegrounds",
+    ["name a popular superhero"] = "Captain America",
+    ["name a popular supervillain"] = "Doctor Octopus",
+    ["name a popular tourist destination"] = "The Great Wall of China",
+    ["name a popular vegetable"] = "Cauliflower",
+    ["name a prime number between 50 and 200"] = "101",
+    ["name a programming concept or paradigm"] = "Aspect-oriented programming",
+    ["name a programming framework"] = "RubyonRails",
+    ["name a programming language"] = "JavaScript",
+    ["name a red fruit"] = "Red Passionfruit",
+    ["name a room in a house"] = "Master Bedroom",
+    ["name one of santa s reindeer"] = "Rudolph",
+    ["name a school subject"] = "International Baccalaureate Middle Years Programme",
+    ["name a scooby doo character"] = "Norville Shaggy Rogers",
+    ["name a sea animal"] = "Sea cucumber",
+    ["name a sea that borders europe"] = "Mediterranean Sea",
+    ["name one of the seven colors of the rainbow"] = "Violet",
+    ["name a shakespeare play"] = "A Midsummer Nights Dream",
+    ["name a shakespearean comedy"] = "A Midsummer Night's Dream",
+    ["name a shakespearean tragedy"] = "Antony and Cleopatra",
+    ["name a shape 2d shape"] = "Paragyratediminishedrhombicosidodecahedron",
+    ["name a social media app"] = "Facebookmessenger",
+    ["name a soda drink"] = "Monster Energy Drink",
+    ["name something in a classroom"] = "Supplementary Reading Materials",
+    ["name something in space"] = "Cosmic Microwave Background Gravitationally Rounded Objects",
+    ["name something inside your mouth"] = "Wisdom Teeth",
+    ["name something living underground"] = "Burrowing Owl",
+    ["name something made of milk"] = "Milk Chocolate",
+    ["name something people wear"] = "Contact Lense",
+    ["name something round"] = "Watermelon",
+    ["name something sharp"] = "Japanese Cleaver",
+    ["name something that goes up"] = "Atmospheric Pollution Levels",
+    ["name something that is cold"] = "Chocolate Ice Cream",
+    ["name something with roots"] = "Medium Density Fiberboard",
+    ["name something with webbed feet"] = "Albat Rosses",
+    ["name something with wheels"] = "Wheelchair Accessible Seating",
+    ["name something you can climb"] = "Jomolhari Chomolhari",
+    ["what is something you can sit on"] = "Rocking Chair",
+    ["name something you do at school"] = "Physical Education",
+    ["name something you do in your sleep"] = "Sleep Paralysis",
+    ["name something you eat with"] = "Ice Cream Spoon",
+    ["what is something you eat with your hands"] = "Chicken Nuggets",
+    ["name something you find in a bathtub"] = "Electric Toothbrush",
+    ["name something you find in a cave"] = "Underground Waterfall",
+    ["name something you find on pizza"] = "Mozzarella Cheese",
+    ["name something you might drink"] = "Mango Pineapple Coconut Smoothie",
+    ["name something you see at a playground"] = "Drinking Fountain",
+    ["name a sonic the hedgehog character"] = "Shadow the Hedgehog",
+    ["name a south american capital city"] = "Buenos Aires",
+    ["name a sport beginning with f"] = "Five Pin Bowling",
+    ["name a sport involving water"] = "Stand Up Paddleboarding",
+    ["name a sport played in the winter olympics"] = "Short track speed skating",
+    ["name a sport that uses a board"] = "Stand Up Paddleboarding",
+    ["name a sport with goalposts"] = "Underwater Ice Hockey",
+    ["name a subatomic particle"] = "Strange quark",
+    ["name a superpower"] = "Electricity Control",
+    ["name a swimming technique"] = "Elementary Backstroke",
+    ["name a thing in a bedroom"] = "Flat Screen Television Remote",
+    ["name a thing in a schoolbag"] = "Scientific Calculator",
+    ["name a top roblox game"] = "Survive and Kill the Killers in Area 51",
+    ["name a topping that is usually in a hamburger"] = "American Cheese",
+    ["name a type of bear"] = "North American Black Bear",
+    ["name a type of candy"] = "Sour Patch Kids",
+    ["name a type of cloud"] = "Stratocumulus",
+    ["name a type of coffee"] = "Starbucks Unicorn Frappuccino",
+    ["name a type of galaxy"] = "Barred spiral galaxy",
+    ["name a type of insurance"] = "Employment Practices Liability",
+    ["name a type of snake"] = "Western Diamondback Rattlesnake",
+    ["name a type of transport"] = "Underground Funicular",
+    ["name a type of tree"] = "Cherry Blossom",
+    ["name a type of triangle"] = "Equiangular triangle",
+    ["name a type of weather"] = "Thunderstorm",
+    ["name a u s federal holiday"] = "Martin Luther King Jr. Day",
+    ["name a u s military branch"] = "Marine Corps",
+    ["name a u s national park"] = "Great Smoky Mountains",
+    ["name a u s president who served in the 20th century"] = "Franklin D. Roosevelt",
+    ["name a u s state beginning with a"] = "Arkansas",
+    ["name a u s state that borders the atlantic ocean"] = "North Carolina",
+    ["name a u s state that borders the great lakes"] = "Pennsylvania",
+    ["name a u s supreme court justice past or present"] = "Sandra Day O'Connor",
+    ["name a u s territory"] = "Northern Mariana Islands",
+    ["name a u s vice president"] = "Nelson Rockefeller",
+    ["name a unit of measurement in the metric system"] = "Centimeter",
+    ["name a video game character"] = "Baby Princess Rosalina",
+    ["name a video game genre"] = "First Person Shooter",
+    ["name a viral infection"] = "Influenza",
+    ["name a word that rhymes with election"] = "Incomprehension",
+    ["name a workshop tool"] = "Cable Stripping Machine",
+    ["name a world capital that starts with the letter b"] = "Buenos Aires",
+    ["name one of the world s coldest countries"] = "United States of America",
+    ["name one of the world s hottest countries"] = "Democratic Republic of the Congo",
+    ["name one of the world s most popular car colors"] = "Orange",
+    ["name a youtuber"] = "Daily Dose of Internet",
+}
+
+-- ============ MATCHER ============
+local function norm(s)
+    s = s:lower():gsub("[^%a%d ]", " ")
+    s = s:gsub("%s+", " ")
+    return s
+end
+
+local function stem(w) return (w:gsub("s$", "")) end
+
+local function matchQuestion(q)
+    local nq = norm(q)
+    if #nq < 5 then return nil, 0 end
+    local words = {}
+    for w in nq:gmatch("%S+") do words[stem(w)] = true end
+
+    local best, bestScore, bestLen = nil, 0, 0
+    for key, ans in pairs(DB) do
+        local kws = {}
+        for w in key:gmatch("%S+") do table.insert(kws, stem(w)) end
+        local hit = 0
+        for _, w in ipairs(kws) do
+            if words[w] then hit = hit + 1 end
+        end
+        local score = hit / #kws
+        if #kws > 1 and hit < 2 then score = 0 end
+        if score >= 0.6 then
+            if score > bestScore or (score == bestScore and #key > bestLen) then
+                best, bestScore, bestLen = ans, score, #key
+            end
+        end
+    end
+    return best, bestScore
+end
+
+-- ============ GUI ============
+local gui = Instance.new("ScreenGui")
+gui.Name = "AoDPerfect"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = lp:WaitForChild("PlayerGui")
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.new(0, 300, 0, 200)
+panel.Position = UDim2.new(0, 20, 0, 110)
+panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+panel.BorderSizePixel = 0
+panel.Active = true
+panel.Draggable = true
+panel.ClipsDescendants = true
+panel.Parent = gui
+
+local panelGrad = Instance.new("UIGradient")
+panelGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(19, 23, 34)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 8, 13)),
+}
+panelGrad.Rotation = 90
+panelGrad.Parent = panel
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 12)
+panelCorner.Parent = panel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(0, 255, 140)
+panelStroke.Thickness = 1.5
+panelStroke.Transparency = 0.4
+panelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+panelStroke.Parent = panel
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 26)
+header.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+header.BorderSizePixel = 0
+header.Parent = panel
+
+local headerGrad = Instance.new("UIGradient")
+headerGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 26, 36)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 22, 46)),
+}
+headerGrad.Rotation = 15
+headerGrad.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -76, 1, 0)
+title.Position = UDim2.new(0, 11, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "ANSWER OR DIE"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local titleGrad = Instance.new("UIGradient")
+titleGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 255, 140)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 200, 255)),
+}
+titleGrad.Parent = title
+
+local badge = Instance.new("TextLabel")
+badge.Size = UDim2.new(0, 58, 0, 16)
+badge.Position = UDim2.new(1, -67, 0, 5)
+badge.BackgroundColor3 = Color3.fromRGB(0, 255, 140)
+badge.BackgroundTransparency = 0.87
+badge.Text = "PERFECT"
+badge.TextColor3 = Color3.fromRGB(0, 255, 140)
+badge.Font = Enum.Font.GothamBold
+badge.TextSize = 9
+badge.Parent = header
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(0, 4)
+badgeCorner.Parent = badge
+
+local badgeStroke = Instance.new("UIStroke")
+badgeStroke.Color = Color3.fromRGB(0, 255, 140)
+badgeStroke.Thickness = 1
+badgeStroke.Transparency = 0.45
+badgeStroke.Parent = badge
+
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, -20, 0, 1)
+divider.Position = UDim2.new(0, 10, 0, 29)
+divider.BackgroundColor3 = Color3.fromRGB(0, 255, 140)
+divider.BackgroundTransparency = 0.78
+divider.BorderSizePixel = 0
+divider.Parent = panel
+
+local qLabel = Instance.new("TextLabel")
+qLabel.Size = UDim2.new(1, -20, 0, 30)
+qLabel.Position = UDim2.new(0, 10, 0, 34)
+qLabel.BackgroundTransparency = 1
+qLabel.Text = "question: -"
+qLabel.TextColor3 = Color3.fromRGB(155, 165, 185)
+qLabel.Font = Enum.Font.Gotham
+qLabel.TextSize = 12
+qLabel.TextWrapped = true
+qLabel.TextXAlignment = Enum.TextXAlignment.Left
+qLabel.Parent = panel
+
+local ansLabel = Instance.new("TextLabel")
+ansLabel.Size = UDim2.new(1, -20, 0, 46)
+ansLabel.Position = UDim2.new(0, 10, 0, 66)
+ansLabel.BackgroundTransparency = 1
+ansLabel.Text = "answer: -"
+ansLabel.TextColor3 = Color3.fromRGB(0, 255, 140)
+ansLabel.Font = Enum.Font.GothamBold
+ansLabel.TextSize = 14
+ansLabel.TextWrapped = true
+ansLabel.TextXAlignment = Enum.TextXAlignment.Left
+ansLabel.Parent = panel
+
+local modeLabel = Instance.new("TextLabel")
+modeLabel.Size = UDim2.new(0, 96, 0, 18)
+modeLabel.Position = UDim2.new(0, 10, 0, 118)
+modeLabel.BackgroundColor3 = Color3.fromRGB(255, 90, 90)
+modeLabel.BackgroundTransparency = 0.86
+modeLabel.Text = "mode: OFF"
+modeLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+modeLabel.Font = Enum.Font.GothamBold
+modeLabel.TextSize = 11
+modeLabel.Parent = panel
+
+local modeCorner = Instance.new("UICorner")
+modeCorner.CornerRadius = UDim.new(0, 5)
+modeCorner.Parent = modeLabel
+
+local hintLabel = Instance.new("TextLabel")
+hintLabel.Size = UDim2.new(0, 170, 0, 18)
+hintLabel.Position = UDim2.new(1, -180, 0, 118)
+hintLabel.BackgroundTransparency = 1
+hintLabel.Text = "R-SHIFT = HIDE"
+hintLabel.TextColor3 = Color3.fromRGB(96, 106, 126)
+hintLabel.Font = Enum.Font.GothamBold
+hintLabel.TextSize = 9
+hintLabel.TextXAlignment = Enum.TextXAlignment.Right
+hintLabel.Parent = panel
+
+local sendBtn = Instance.new("TextButton")
+sendBtn.Size = UDim2.new(0, 176, 0, 26)
+sendBtn.Position = UDim2.new(0, 10, 1, -36)
+sendBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+sendBtn.Text = "SEND"
+sendBtn.TextColor3 = Color3.new(1, 1, 1)
+sendBtn.Font = Enum.Font.GothamBold
+sendBtn.TextSize = 12
+sendBtn.AutoButtonColor = true
+sendBtn.Parent = panel
+
+local sendGrad = Instance.new("UIGradient")
+sendGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 200, 120)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 130, 190)),
+}
+sendGrad.Rotation = 20
+sendGrad.Parent = sendBtn
+
+local sendCorner = Instance.new("UICorner")
+sendCorner.CornerRadius = UDim.new(0, 7)
+sendCorner.Parent = sendBtn
+
+local modeBtn = Instance.new("TextButton")
+modeBtn.Size = UDim2.new(0, 94, 0, 26)
+modeBtn.Position = UDim2.new(1, -104, 1, -36)
+modeBtn.BackgroundColor3 = Color3.fromRGB(34, 36, 48)
+modeBtn.Text = "OFF"
+modeBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+modeBtn.Font = Enum.Font.GothamBold
+modeBtn.TextSize = 12
+modeBtn.AutoButtonColor = true
+modeBtn.Parent = panel
+
+local modeBtnCorner = Instance.new("UICorner")
+modeBtnCorner.CornerRadius = UDim.new(0, 7)
+modeBtnCorner.Parent = modeBtn
+
+local modeBtnStroke = Instance.new("UIStroke")
+modeBtnStroke.Color = Color3.fromRGB(90, 95, 115)
+modeBtnStroke.Thickness = 1
+modeBtnStroke.Transparency = 0.5
+modeBtnStroke.Parent = modeBtn
+
+-- ============ INPUT BOX / SEND ============
+local function findAnswerBox()
+    local best, bestArea = nil, 0
+    for _, obj in ipairs(lp.PlayerGui:GetDescendants()) do
+        if obj:IsA("TextBox") and obj.Visible and not obj:IsDescendantOf(gui) then
+            local s = obj.AbsoluteSize
+            if s.X > 50 and s.Y > 14 and s.X * s.Y > bestArea then
+                best, bestArea = obj, s.X * s.Y
+            end
+        end
+    end
+    return best
+end
+
+local function sendAnswer(word)
+    if not word then return false end
+    local box = findAnswerBox()
+    if box then
+        pcall(function() box:CaptureFocus() end)
+        task.wait(0.05)
+        box.Text = word
+        task.wait(0.08)
+        pcall(function() box:ReleaseFocus(true) end)
+        local vim = game:GetService("VirtualInputManager")
+        pcall(function()
+            vim:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+            task.wait(0.03)
+            vim:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+        end)
+        print("[diag] sent:", word)
+        return true
+    end
+    local chat = lp.PlayerGui:FindFirstChild("Chat", true)
+    local bar = chat and chat:FindFirstChild("ChatBar", true)
+    if bar and bar:IsA("TextBox") then
+        bar.Text = word
+        local vim = game:GetService("VirtualInputManager")
+        pcall(function()
+            vim:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+            vim:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+        end)
+        print("[diag] sent via chat")
+        return true
+    end
+    print("[diag] no answer box found")
+    return false
+end
+
+-- ============ QUESTION DETECTION ============
+local function looksLikeQuestion(t)
+    local l = t:lower()
+    if #t < 6 or #t > 140 then return false end
+    if l:find("name ") or l:find("^what") or l:find("which ") or l:find("^give") then
+        return true
+    end
+    return false
+end
+
+local function detectQuestion()
+    for _, obj in ipairs(lp.PlayerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Visible and not obj:IsDescendantOf(gui) then
+            if looksLikeQuestion(obj.Text) then
+                local ans, score = matchQuestion(obj.Text)
+                if ans and score >= 0.6 then
+                    return obj.Text, ans, score
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- ============ STATE ============
+local mode = "OFF"
+local lastQ = ""
+local current = nil
+
+local function apply(question, answer)
+    qLabel.Text = "question: " .. question
+    if answer then
+        ansLabel.Text = ("answer: %s  (%d letters)"):format(answer, #answer)
+        ansLabel.TextColor3 = Color3.fromRGB(0, 255, 140)
+        current = answer
+        if mode == "AUTO" then
+            task.wait(0.35) -- small delay so it doesn't look instant
+            if not sendAnswer(answer) then
+                ansLabel.Text = ansLabel.Text .. "  [no input box]"
+            end
+        end
+    else
+        ansLabel.Text = "answer: no match"
+        ansLabel.TextColor3 = Color3.fromRGB(255, 170, 0)
+        current = nil
+    end
+end
+
+modeBtn.MouseButton1Click:Connect(function()
+    if mode == "OFF" then mode = "SHOW"
+    elseif mode == "SHOW" then mode = "AUTO"
+    else mode = "OFF" end
+    modeBtn.Text = mode
+    modeLabel.Text = "mode: " .. mode
+    local col = mode == "OFF" and Color3.fromRGB(255, 100, 100)
+        or mode == "SHOW" and Color3.fromRGB(255, 220, 0) or Color3.fromRGB(0, 255, 140)
+    modeLabel.TextColor3 = col
+    modeLabel.BackgroundColor3 = col
+    modeBtn.TextColor3 = col
+    modeBtnStroke.Color = col
+    panelStroke.Color = col
+end)
+
+sendBtn.MouseButton1Click:Connect(function()
+    if current then sendAnswer(current) end
+end)
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if i.KeyCode == Enum.KeyCode.Q then
+        local q, ans = detectQuestion()
+        if q then apply(q, ans) end
+    elseif i.KeyCode == Enum.KeyCode.RightShift then
+        gui.Enabled = not gui.Enabled
+        print("[diag] panel", gui.Enabled and "shown" or "hidden")
+    end
+end)
+
+-- soft breathing glow while AUTO is armed
+task.spawn(function()
+    local t = 0
+    while true do
+        t = t + 0.06
+        local base = mode == "AUTO" and 0.15 or 0.45
+        local amp = mode == "AUTO" and 0.25 or 0.08
+        panelStroke.Transparency = base + math.abs(math.sin(t)) * amp
+        task.wait(0.05)
+    end
+end)
+
+task.spawn(function()
+    task.wait(5)
+    print("[diag] ready | db entries:", (function()
+        local n = 0
+        for _ in pairs(DB) do n = n + 1 end
+        return n
+    end)())
+    while true do
+        if mode ~= "OFF" then
+            local q, ans = detectQuestion()
+            if q and q ~= lastQ then
+                lastQ = q
+                apply(q, ans)
+            end
+        end
+        task.wait(0.3)
+    end
+end)
