@@ -125,6 +125,8 @@ local State = {
     AutoTeleport = false,
     SpeedEnabled = false,
     SpeedValue = 32,
+    AutoCast = false,
+    AutoReel = false,
     Unloaded = false
 }
 
@@ -919,7 +921,8 @@ local function setPage(name)
         Cameras = "Find and track flock cameras.",
         Players = "Player ESP and player teleports.",
         Movement = "Movement controls and speed settings.",
-        Settings = "Interface and script settings."
+        Settings = "Interface and script settings.",
+        Fishing = "Automatic casting and fishing minigame assistance."
     }
 
     PageTitle.Text = name
@@ -952,6 +955,7 @@ navButton("Cameras", "💰")
 navButton("Players", "👤")
 navButton("Movement", "↗")
 navButton("Settings", "⚙")
+navButton("Fishing", "🎣")
 
 make("TextLabel", {
     Position = UDim2.new(0, 22, 1, -43),
@@ -999,6 +1003,7 @@ local CamerasPage = createPage("Cameras")
 local PlayersPage = createPage("Players")
 local MovementPage = createPage("Movement")
 local SettingsPage = createPage("Settings")
+local FishingPage = createPage("Fishing")
 
 local function section(parent, title, subtitle)
     local frame = make("Frame", {
@@ -1139,6 +1144,118 @@ local function toggleRow(parent, title, description, initial, callback)
 
     return frame
 end
+
+-- FISHING PAGE
+
+section(FishingPage, "Fishing Automation", "Automatically casts your equipped fishing rod and assists with the reel / drift minigame.")
+
+toggleRow(FishingPage, "Auto Cast", "Casts again when you are not in the fishing minigame.", false, function(value)
+    State.AutoCast = value
+    notify(value and "Auto Cast enabled." or "Auto Cast disabled.")
+end)
+
+toggleRow(FishingPage, "Auto Complete Minigame", "Alternates reel and drift inputs while the fishing minigame is active.", false, function(value)
+    State.AutoReel = value
+    notify(value and "Auto Reel enabled." or "Auto Reel disabled.")
+end)
+
+section(FishingPage, "How to use", "Equip your fishing rod and stand near the water. Enable both options. Keep your mouse over the game window while the minigame is running.")
+
+local function fishingMinigameVisible()
+    for _, item in ipairs(PlayerGui:GetDescendants()) do
+        if item:IsA("TextLabel") or item:IsA("TextButton") then
+            local txt = string.upper(item.Text or "")
+            if txt:find("HOLD TO REEL", 1, true) or txt:find("RELEASE TO DRIFT", 1, true) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function findFishingRod()
+    local character = LocalPlayer.Character
+    if character then
+        for _, item in ipairs(character:GetChildren()) do
+            if item:IsA("Tool") then
+                local name = string.lower(item.Name)
+                if name:find("rod", 1, true) or name:find("fish", 1, true) then return item end
+            end
+        end
+    end
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if item:IsA("Tool") then
+                local name = string.lower(item.Name)
+                if name:find("rod", 1, true) or name:find("fish", 1, true) then return item end
+            end
+        end
+    end
+    return nil
+end
+
+local function sendFishingMouse(down)
+    local x, y = 0, 0
+    pcall(function()
+        local mouse = UIS:GetMouseLocation()
+        x, y = mouse.X, mouse.Y
+    end)
+    local sent = false
+    pcall(function()
+        game:GetService("VirtualInputManager"):SendMouseButtonEvent(x, y, 0, down, game, 0)
+        sent = true
+    end)
+    if not sent then
+        pcall(function()
+            local virtualUser = game:GetService("VirtualUser")
+            if down then
+                virtualUser:Button1Down(Vector2.new(x, y), Workspace.CurrentCamera.CFrame)
+            else
+                virtualUser:Button1Up(Vector2.new(x, y), Workspace.CurrentCamera.CFrame)
+            end
+            sent = true
+        end)
+    end
+    return sent
+end
+
+track(task.spawn(function()
+    local lastCast = 0
+    local reelHeld = false
+    local nextReelChange = 0
+    while not State.Unloaded do
+        local now = os.clock()
+        local minigame = fishingMinigameVisible()
+        if State.AutoReel and minigame then
+            if now >= nextReelChange then
+                reelHeld = not reelHeld
+                sendFishingMouse(reelHeld)
+                nextReelChange = now + (reelHeld and 0.32 or 0.22)
+            end
+        else
+            if reelHeld then
+                sendFishingMouse(false)
+                reelHeld = false
+            end
+        end
+        if State.AutoCast and not minigame and now - lastCast >= 2.5 then
+            local rod = findFishingRod()
+            if rod then
+                local character = LocalPlayer.Character
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                if humanoid and rod.Parent ~= character then
+                    pcall(function() humanoid:EquipTool(rod) end)
+                    task.wait(0.25)
+                end
+                pcall(function() rod:Activate() end)
+                lastCast = now
+            end
+        end
+        task.wait(0.05)
+    end
+    if reelHeld then sendFishingMouse(false) end
+end))
 
 -- CAMERAS PAGE
 
