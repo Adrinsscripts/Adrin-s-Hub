@@ -125,6 +125,8 @@ local State = {
     AutoTeleport = false,
     SpeedEnabled = false,
     SpeedValue = 32,
+    VehicleSpeedEnabled = false,
+    VehicleSpeedValue = 300,
     Unloaded = false
 }
 
@@ -132,6 +134,8 @@ local Connections = {}
 local CameraObjects = {}
 local PlayerObjects = {}
 local OriginalSpeed
+local ActiveVehicleSeat
+local OriginalVehicleMaxSpeed
 local SelectedPlayer
 local CameraIndex = 0
 local PlayerIndex = 0
@@ -1410,6 +1414,143 @@ actionButton(MovementPage, "Reset WalkSpeed", function()
     notify("WalkSpeed reset.")
 end)
 
+-- VEHICLE SPEED
+
+local function restoreVehicleSpeed()
+    if ActiveVehicleSeat and ActiveVehicleSeat.Parent and OriginalVehicleMaxSpeed then
+        pcall(function()
+            ActiveVehicleSeat.MaxSpeed = OriginalVehicleMaxSpeed
+        end)
+    end
+
+    ActiveVehicleSeat = nil
+    OriginalVehicleMaxSpeed = nil
+end
+
+local function applyVehicleSpeed()
+    local humanoid = getHumanoid(LocalPlayer)
+    local seat = humanoid and humanoid.SeatPart
+
+    if not State.VehicleSpeedEnabled then
+        restoreVehicleSpeed()
+        return
+    end
+
+    if not seat or not seat:IsA("VehicleSeat") then
+        restoreVehicleSpeed()
+        return
+    end
+
+    if ActiveVehicleSeat ~= seat then
+        restoreVehicleSpeed()
+        ActiveVehicleSeat = seat
+
+        local ok, currentSpeed = pcall(function()
+            return seat.MaxSpeed
+        end)
+
+        if ok then
+            OriginalVehicleMaxSpeed = currentSpeed
+        end
+    end
+
+    if ActiveVehicleSeat and ActiveVehicleSeat.Parent then
+        pcall(function()
+            seat.MaxSpeed = State.VehicleSpeedValue
+        end)
+    end
+end
+
+section(MovementPage, "Vehicle Speed", "Changes the VehicleSeat top-speed setting while you are driving.")
+
+local vehicleSpeedFrame = make("Frame", {
+    Size = UDim2.new(1, 0, 0, 76),
+    BackgroundColor3 = PANEL,
+    BorderSizePixel = 0
+}, MovementPage)
+
+round(vehicleSpeedFrame, 10)
+outline(vehicleSpeedFrame)
+
+make("TextLabel", {
+    Position = UDim2.fromOffset(14, 8),
+    Size = UDim2.fromOffset(150, 20),
+    BackgroundTransparency = 1,
+    Text = "Vehicle top speed",
+    TextColor3 = TEXT,
+    Font = Enum.Font.GothamSemibold,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, vehicleSpeedFrame)
+
+local vehicleSpeedInput = make("TextBox", {
+    Position = UDim2.new(1, -100, 0, 9),
+    Size = UDim2.fromOffset(82, 27),
+    BackgroundColor3 = PANEL2,
+    Text = tostring(State.VehicleSpeedValue),
+    TextColor3 = TEXT,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0
+}, vehicleSpeedFrame)
+
+round(vehicleSpeedInput, 7)
+
+vehicleSpeedInput.FocusLost:Connect(function()
+    local value = tonumber(vehicleSpeedInput.Text)
+
+    if value then
+        State.VehicleSpeedValue = math.clamp(value, 1, 1000)
+        vehicleSpeedInput.Text = tostring(State.VehicleSpeedValue)
+        applyVehicleSpeed()
+    else
+        vehicleSpeedInput.Text = tostring(State.VehicleSpeedValue)
+    end
+end)
+
+toggleRow(
+    MovementPage,
+    "Custom Vehicle Speed",
+    "Applies your selected top speed while seated in a VehicleSeat.",
+    false,
+    function(value)
+        State.VehicleSpeedEnabled = value
+        applyVehicleSpeed()
+
+        if value then
+            local humanoid = getHumanoid(LocalPlayer)
+            local seat = humanoid and humanoid.SeatPart
+
+            if seat and seat:IsA("VehicleSeat") then
+                notify("Vehicle top speed enabled.")
+            else
+                notify("Enabled. Get into a VehicleSeat to apply it.")
+            end
+        else
+            notify("Vehicle speed disabled.")
+        end
+    end
+)
+
+actionButton(MovementPage, "Reset Vehicle Speed", function()
+    State.VehicleSpeedEnabled = false
+    restoreVehicleSpeed()
+    notify("Vehicle speed reset.")
+end)
+
+track(task.spawn(function()
+    while not State.Unloaded do
+        if State.VehicleSpeedEnabled then
+            pcall(applyVehicleSpeed)
+        elseif ActiveVehicleSeat then
+            restoreVehicleSpeed()
+        end
+
+        task.wait(0.2)
+    end
+end))
+
 -- SETTINGS PAGE
 
 section(SettingsPage, "Interface", "Manage the script window.")
@@ -1524,6 +1665,8 @@ local function unload()
     State.PlayerESP = false
     State.AutoTeleport = false
     State.SpeedEnabled = false
+    State.VehicleSpeedEnabled = false
+    restoreVehicleSpeed()
 
     for _, connection in ipairs(Connections) do
         pcall(function()
