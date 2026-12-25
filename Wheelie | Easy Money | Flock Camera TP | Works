@@ -1264,14 +1264,16 @@ local function clickFishingPrompt(prompt)
 end
 
 -- Fishing state machine:
--- Cast once, wait for the bite prompt ("CLICK"), click it, then wait
--- for the reel/drift minigame to appear before starting the reel helper.
+-- The bite prompt can appear before the fish is actually ready. Ignore it
+-- during the initial wait, then require it to stay visible briefly before clicking.
 track(task.spawn(function()
     local phase = "IDLE"
     local lastCast = 0
     local reelHeld = false
     local nextReelChange = 0
-    local promptSeen = false
+    local promptFirstSeen = nil
+    local MIN_BITE_WAIT = 10
+    local PROMPT_STABLE_TIME = 0.55
 
     while not State.Unloaded do
         local now = os.clock()
@@ -1291,7 +1293,7 @@ track(task.spawn(function()
 
         if not State.AutoCast then
             phase = "IDLE"
-            promptSeen = false
+            promptFirstSeen = nil
         elseif phase == "IDLE" and not minigame and not prompt and now - lastCast >= 1 then
             local rod = findFishingRod()
             if rod then
@@ -1304,31 +1306,40 @@ track(task.spawn(function()
 
                 pcall(function() rod:Activate() end)
                 lastCast = os.clock()
+                promptFirstSeen = nil
                 phase = "WAITING_FOR_BITE"
-                promptSeen = false
-                notify("Fishing rod cast. Waiting for a bite...")
+                notify("Rod cast. Waiting for the fish bite...")
             end
         elseif phase == "WAITING_FOR_BITE" then
             if minigame then
                 phase = "MINIGAME"
-            elseif prompt and not promptSeen then
-                promptSeen = true
-                clickFishingPrompt(prompt)
-                phase = "WAITING_FOR_MINIGAME"
-                notify("Fish hooked! Starting minigame...")
+                promptFirstSeen = nil
+            elseif now - lastCast < MIN_BITE_WAIT then
+                -- Do not click any early/idle CLICK text while the line is settling.
+                promptFirstSeen = nil
+            elseif prompt then
+                promptFirstSeen = promptFirstSeen or now
+                if now - promptFirstSeen >= PROMPT_STABLE_TIME then
+                    clickFishingPrompt(prompt)
+                    phase = "WAITING_FOR_MINIGAME"
+                    promptFirstSeen = nil
+                    notify("Bite prompt detected. Starting minigame...")
+                end
+            else
+                promptFirstSeen = nil
             end
         elseif phase == "WAITING_FOR_MINIGAME" then
             if minigame then
                 phase = "MINIGAME"
             elseif not prompt then
-                -- The prompt vanished without the minigame starting; allow a fresh cast.
                 phase = "IDLE"
                 lastCast = os.clock()
             end
         elseif phase == "MINIGAME" and not minigame then
             phase = "IDLE"
             lastCast = os.clock() + 0.8
-            notify("Fish caught or minigame ended. Casting again...")
+            promptFirstSeen = nil
+            notify("Fishing minigame ended. Preparing next cast...")
         end
 
         task.wait(0.05)
