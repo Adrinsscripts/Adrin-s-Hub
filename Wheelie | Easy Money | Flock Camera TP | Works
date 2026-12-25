@@ -127,6 +127,7 @@ local State = {
     SpeedValue = 32,
     VehicleSpeedEnabled = false,
     VehicleSpeedValue = 300,
+    AutoCut = false,
     Unloaded = false
 }
 
@@ -1322,6 +1323,95 @@ end)
 
 actionButton(PlayersPage, "Teleport to Next Player", teleportToNextPlayer)
 
+-- AUTO CUT
+
+local VirtualUser = game:GetService("VirtualUser")
+local VirtualInputManager
+pcall(function()
+    VirtualInputManager = game:GetService("VirtualInputManager")
+end)
+
+local function findCutPrompt()
+    local roots = {PlayerGui}
+    pcall(function()
+        table.insert(roots, game:GetService("CoreGui"))
+    end)
+
+    for _, root in ipairs(roots) do
+        local ok, descendants = pcall(function()
+            return root:GetDescendants()
+        end)
+
+        if ok then
+            for _, item in ipairs(descendants) do
+                if item:IsA("TextLabel") or item:IsA("TextButton") then
+                    local text = string.lower(item.Text or "")
+                    if text:find("feather", 1, true)
+                        and text:find("lmb", 1, true)
+                        and text:find("marked band", 1, true) then
+                        return item
+                    end
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+local function autoCutTap()
+    if type(mouse1click) == "function" then
+        return pcall(mouse1click)
+    end
+
+    if type(mouse1press) == "function" and type(mouse1release) == "function" then
+        local ok = pcall(mouse1press)
+        task.wait(0.055)
+        pcall(mouse1release)
+        return ok
+    end
+
+    if VirtualInputManager then
+        local camera = Workspace.CurrentCamera
+        local position = UIS:GetMouseLocation()
+        local ok = pcall(function()
+            VirtualInputManager:SendMouseButtonEvent(position.X, position.Y, 0, true, game, 0)
+            task.wait(0.055)
+            VirtualInputManager:SendMouseButtonEvent(position.X, position.Y, 0, false, game, 0)
+        end)
+        return ok
+    end
+
+    local camera = Workspace.CurrentCamera
+    if camera then
+        local ok = pcall(function()
+            VirtualUser:Button1Down(Vector2.new(0, 0), camera.CFrame)
+            task.wait(0.055)
+            VirtualUser:Button1Up(Vector2.new(0, 0), camera.CFrame)
+        end)
+        return ok
+    end
+
+    return false
+end
+
+local function runAutoCut()
+    local notifiedMissingInput = false
+    while State.AutoCut and not State.Unloaded do
+        local prompt = findCutPrompt()
+        if prompt then
+            local ok = autoCutTap()
+            if not ok and not notifiedMissingInput then
+                notifiedMissingInput = true
+                notify("Your executor does not support simulated mouse input.")
+            end
+            task.wait(0.075)
+        else
+            task.wait(0.15)
+        end
+    end
+end
+
 -- MOVEMENT PAGE
 
 section(MovementPage, "WalkSpeed", "Change your character's walking speed.")
@@ -1535,6 +1625,7 @@ toggleRow(
 
 actionButton(MovementPage, "Reset Vehicle Speed", function()
     State.VehicleSpeedEnabled = false
+    State.AutoCut = false
     restoreVehicleSpeed()
     notify("Vehicle speed reset.")
 end)
@@ -1550,6 +1641,24 @@ track(task.spawn(function()
         task.wait(0.2)
     end
 end))
+
+section(MovementPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
+
+toggleRow(
+    MovementPage,
+    "Auto Cut",
+    "Feathers LMB while the cutting prompt is active.",
+    false,
+    function(value)
+        State.AutoCut = value
+        if value then
+            notify("Auto Cut enabled. Start the cutting minigame.")
+            track(task.spawn(runAutoCut))
+        else
+            notify("Auto Cut disabled.")
+        end
+    end
+)
 
 -- SETTINGS PAGE
 
