@@ -130,7 +130,15 @@ local State = {
     Unloaded = false
 }
 
-local Keybinds = {\n    NextCamera = Enum.KeyCode.T,\n    CameraESP = Enum.KeyCode.L,\n    PlayerESP = Enum.KeyCode.I\n}\n\nlocal ToggleControls = {}\n\nlocal Connections = {}
+local Keybinds = {
+    NextCamera = Enum.KeyCode.T,
+    CameraESP = Enum.KeyCode.L,
+    PlayerESP = Enum.KeyCode.I
+}
+
+local ToggleControls = {}
+
+local Connections = {}
 local CameraObjects = {}
 local PlayerObjects = {}
 local OriginalSpeed
