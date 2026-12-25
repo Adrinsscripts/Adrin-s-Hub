@@ -1573,6 +1573,7 @@ section(SettingsPage, "Hotkeys", "Click a key button, then press any keyboard ke
 
 local pendingKeybind
 local keybindButtons = {}
+local HotkeyLabels = {}
 
 local function keyName(keyCode)
     return keyCode == Enum.KeyCode.Unknown and "None" or keyCode.Name
@@ -1636,8 +1637,6 @@ addKeybindRow("Toggle Player ESP", "PlayerESP")
 section(SettingsPage, "Controls", "RightShift hides or shows the menu.")
 
 -- ON-SCREEN HOTKEY PANEL
-
-local HotkeyLabels = {}
 
 local HotkeyPanel = make("Frame", {
     Name = "HotkeyPanel",
