@@ -69,7 +69,7 @@ do
     notesBody.Position = UDim2.fromOffset(20, 84)
     notesBody.Size = UDim2.new(1, -40, 0, 190)
     notesBody.Font = Enum.Font.Gotham
-    notesBody.Text = "1. This is the only working version of Project Wheelie, which is why it requires a key.\n\n2. Your key is remembered on this device when your executor supports saving files, so you should not need to get another one every time.\n\n3. Use the Flock Camera method to earn money: teleport to each Flock Camera to collect $500.\n\n4. If the amount you earn starts getting lower, server-hop and try again."
+    notesBody.Text = "1. Use the Flock Camera method to earn money: teleport to each Flock Camera to collect $500.\n\n2. If the amount you earn starts getting lower, server-hop and try again."
     notesBody.TextSize = 12
     notesBody.TextColor3 = Color3.fromRGB(225, 222, 238)
     notesBody.TextWrapped = true
@@ -130,7 +130,7 @@ local State = {
     Unloaded = false
 }
 
-local Connections = {}
+local Keybinds = {\n    NextCamera = Enum.KeyCode.T,\n    CameraESP = Enum.KeyCode.L,\n    PlayerESP = Enum.KeyCode.I\n}\n\nlocal ToggleControls = {}\n\nlocal Connections = {}
 local CameraObjects = {}
 local PlayerObjects = {}
 local OriginalSpeed
@@ -1127,20 +1127,24 @@ local function toggleRow(parent, title, description, initial, callback)
 
     local enabled = initial
 
-    switch.MouseButton1Click:Connect(function()
-        enabled = not enabled
-
+    local function setEnabled(value, invokeCallback)
+        enabled = value
         tween(switch, {
             BackgroundColor3 = enabled and PURPLE or Color3.fromRGB(65, 64, 78)
         })
-
         tween(knob, {
             Position = enabled and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3)
         })
+        if invokeCallback ~= false then
+            callback(enabled)
+        end
+    end
 
-        callback(enabled)
+    switch.MouseButton1Click:Connect(function()
+        setEnabled(not enabled, true)
     end)
 
+    ToggleControls[title] = setEnabled
     return frame
 end
 
@@ -1565,7 +1569,123 @@ actionButton(SettingsPage, "Unload Script", function()
     end
 end)
 
+section(SettingsPage, "Hotkeys", "Click a key button, then press any keyboard key to rebind it.")
+
+local pendingKeybind
+local keybindButtons = {}
+
+local function keyName(keyCode)
+    return keyCode == Enum.KeyCode.Unknown and "None" or keyCode.Name
+end
+
+local function updateKeybindDisplays()
+    for name, button in pairs(keybindButtons) do
+        button.Text = keyName(Keybinds[name])
+    end
+    if HotkeyLabels then
+        HotkeyLabels.NextCamera.Text = "NEXT FLOCK CAMERA   [" .. keyName(Keybinds.NextCamera) .. "]"
+        HotkeyLabels.CameraESP.Text = "FLOCK CAMERA ESP   [" .. keyName(Keybinds.CameraESP) .. "]"
+        HotkeyLabels.PlayerESP.Text = "PLAYER ESP   [" .. keyName(Keybinds.PlayerESP) .. "]"
+    end
+end
+
+local function addKeybindRow(title, keyNameId)
+    local row = make("Frame", {
+        Size = UDim2.new(1, 0, 0, 48),
+        BackgroundColor3 = PANEL,
+        BorderSizePixel = 0
+    }, SettingsPage)
+    round(row, 9)
+    outline(row)
+
+    make("TextLabel", {
+        Position = UDim2.fromOffset(13, 0),
+        Size = UDim2.new(1, -105, 1, 0),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = TEXT,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, row)
+
+    local button = make("TextButton", {
+        Position = UDim2.new(1, -83, 0.5, -15),
+        Size = UDim2.fromOffset(70, 30),
+        BackgroundColor3 = Color3.fromRGB(49, 37, 72),
+        BorderSizePixel = 0,
+        Text = keyName(Keybinds[keyNameId]),
+        TextColor3 = Color3.fromRGB(220, 195, 255),
+        Font = Enum.Font.GothamBold,
+        TextSize = 11
+    }, row)
+    round(button, 7)
+    keybindButtons[keyNameId] = button
+
+    button.MouseButton1Click:Connect(function()
+        pendingKeybind = keyNameId
+        button.Text = "PRESS KEY"
+        notify("Press a key for " .. title .. ".")
+    end)
+end
+
+addKeybindRow("Teleport to Next Flock Camera", "NextCamera")
+addKeybindRow("Toggle Flock Camera ESP", "CameraESP")
+addKeybindRow("Toggle Player ESP", "PlayerESP")
+
 section(SettingsPage, "Controls", "RightShift hides or shows the menu.")
+
+-- ON-SCREEN HOTKEY PANEL
+
+local HotkeyLabels = {}
+
+local HotkeyPanel = make("Frame", {
+    Name = "HotkeyPanel",
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -18, 0.5, 0),
+    Size = UDim2.fromOffset(205, 126),
+    BackgroundColor3 = Color3.fromRGB(17, 16, 24),
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+    ZIndex = 20
+}, GUI)
+round(HotkeyPanel, 10)
+outline(HotkeyPanel, Color3.fromRGB(91, 68, 130), 0.1)
+
+make("TextLabel", {
+    Position = UDim2.fromOffset(12, 7),
+    Size = UDim2.new(1, -24, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "QUICK HOTKEYS",
+    TextColor3 = Color3.fromRGB(190, 160, 255),
+    Font = Enum.Font.GothamBlack,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 21
+}, HotkeyPanel)
+
+local function hotkeyLabel(name, text, y)
+    local label = make("TextLabel", {
+        Name = name,
+        Position = UDim2.fromOffset(11, y),
+        Size = UDim2.new(1, -22, 0, 25),
+        BackgroundColor3 = PANEL2,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = TEXT,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 21
+    }, HotkeyPanel)
+    round(label, 6)
+    HotkeyLabels[name] = label
+end
+
+hotkeyLabel("NextCamera", "NEXT FLOCK CAMERA   [T]", 29)
+hotkeyLabel("CameraESP", "FLOCK CAMERA ESP   [L]", 59)
+hotkeyLabel("PlayerESP", "PLAYER ESP   [I]", 89)
+updateKeybindDisplays()
 
 -- DRAGGING
 
@@ -1601,8 +1721,47 @@ track(UIS.InputEnded:Connect(function(input)
 end))
 
 track(UIS.InputBegan:Connect(function(input, processed)
-    if not processed and input.KeyCode == Enum.KeyCode.RightShift then
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then
+        return
+    end
+
+    if pendingKeybind then
+        if input.KeyCode ~= Enum.KeyCode.Unknown then
+            Keybinds[pendingKeybind] = input.KeyCode
+            pendingKeybind = nil
+            updateKeybindDisplays()
+            notify("Hotkey updated.")
+        end
+        return
+    end
+
+    if processed or UIS:GetFocusedTextBox() then
+        return
+    end
+
+    if input.KeyCode == Enum.KeyCode.RightShift then
         Main.Visible = not Main.Visible
+        return
+    end
+
+    if input.KeyCode == Keybinds.NextCamera then
+        teleportToCamera()
+    elseif input.KeyCode == Keybinds.CameraESP then
+        local enabled = not State.CameraESP
+        State.CameraESP = enabled
+        if ToggleControls["Flock Camera ESP"] then
+            ToggleControls["Flock Camera ESP"](enabled, false)
+        end
+        refreshCameraESP()
+        notify("Flock Camera ESP " .. (enabled and "enabled." or "disabled."))
+    elseif input.KeyCode == Keybinds.PlayerESP then
+        local enabled = not State.PlayerESP
+        State.PlayerESP = enabled
+        if ToggleControls["Player ESP"] then
+            ToggleControls["Player ESP"](enabled, false)
+        end
+        refreshPlayerESP()
+        notify("Player ESP " .. (enabled and "enabled." or "disabled."))
     end
 end))
 
