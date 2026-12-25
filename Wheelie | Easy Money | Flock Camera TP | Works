@@ -1149,17 +1149,33 @@ end
 
 section(FishingPage, "Fishing Automation", "Automatically casts your equipped fishing rod and assists with the reel / drift minigame.")
 
-toggleRow(FishingPage, "Auto Cast", "Casts again when you are not in the fishing minigame.", false, function(value)
+toggleRow(FishingPage, "Auto Cast", "Casts once, waits for the bite prompt, then clicks to start the fishing minigame.", false, function(value)
     State.AutoCast = value
     notify(value and "Auto Cast enabled." or "Auto Cast disabled.")
 end)
 
-toggleRow(FishingPage, "Auto Complete Minigame", "Alternates reel and drift inputs while the fishing minigame is active.", false, function(value)
+toggleRow(FishingPage, "Auto Complete Minigame", "Runs the reel / drift input helper after the bite prompt starts the minigame.", false, function(value)
     State.AutoReel = value
     notify(value and "Auto Reel enabled." or "Auto Reel disabled.")
 end)
 
-section(FishingPage, "How to use", "Equip your fishing rod and stand near the water. Enable both options. Keep your mouse over the game window while the minigame is running.")
+section(FishingPage, "How to use", "Equip your fishing rod and stand near the water. Auto Cast waits for the on-screen CLICK bite prompt, clicks it, then waits for the HOLD TO REEL / RELEASE TO DRIFT minigame. Enable Auto Complete to assist once it starts.")
+
+local function findFishingPrompt()
+    for _, item in ipairs(PlayerGui:GetDescendants()) do
+        if item:IsA("TextLabel") or item:IsA("TextButton") then
+            local txt = string.upper((item.Text or ""):gsub("%s+", " "))
+
+            if txt == "CLICK" or txt:find("CLICK TO", 1, true) then
+                local guiObject = item
+                if guiObject.Visible and guiObject.AbsoluteSize.X > 0 and guiObject.AbsoluteSize.Y > 0 then
+                    return guiObject
+                end
+            end
+        end
+    end
+    return nil
+end
 
 local function fishingMinigameVisible()
     for _, item in ipairs(PlayerGui:GetDescendants()) do
@@ -1195,17 +1211,18 @@ local function findFishingRod()
     return nil
 end
 
-local function sendFishingMouse(down)
-    local x, y = 0, 0
-    pcall(function()
+local function sendFishingMouse(down, x, y)
+    if not x or not y then
         local mouse = UIS:GetMouseLocation()
         x, y = mouse.X, mouse.Y
-    end)
+    end
+
     local sent = false
     pcall(function()
         game:GetService("VirtualInputManager"):SendMouseButtonEvent(x, y, 0, down, game, 0)
         sent = true
     end)
+
     if not sent then
         pcall(function()
             local virtualUser = game:GetService("VirtualUser")
@@ -1220,40 +1237,103 @@ local function sendFishingMouse(down)
     return sent
 end
 
+local function clickFishingPrompt(prompt)
+    if not prompt or not prompt.Parent then return false end
+
+    local position = prompt.AbsolutePosition
+    local size = prompt.AbsoluteSize
+    local x = position.X + size.X / 2
+    local y = position.Y + size.Y / 2
+
+    local clicked = false
+    if prompt:IsA("TextButton") then
+        pcall(function()
+            firesignal(prompt.MouseButton1Click)
+            clicked = true
+        end)
+    end
+
+    if not clicked then
+        sendFishingMouse(true, x, y)
+        task.wait(0.06)
+        sendFishingMouse(false, x, y)
+        clicked = true
+    end
+
+    return clicked
+end
+
+-- Fishing state machine:
+-- Cast once, wait for the bite prompt ("CLICK"), click it, then wait
+-- for the reel/drift minigame to appear before starting the reel helper.
 track(task.spawn(function()
+    local phase = "IDLE"
     local lastCast = 0
     local reelHeld = false
     local nextReelChange = 0
+    local promptSeen = false
+
     while not State.Unloaded do
         local now = os.clock()
         local minigame = fishingMinigameVisible()
+        local prompt = findFishingPrompt()
+
         if State.AutoReel and minigame then
             if now >= nextReelChange then
                 reelHeld = not reelHeld
                 sendFishingMouse(reelHeld)
                 nextReelChange = now + (reelHeld and 0.32 or 0.22)
             end
-        else
-            if reelHeld then
-                sendFishingMouse(false)
-                reelHeld = false
-            end
+        elseif reelHeld then
+            sendFishingMouse(false)
+            reelHeld = false
         end
-        if State.AutoCast and not minigame and now - lastCast >= 2.5 then
+
+        if not State.AutoCast then
+            phase = "IDLE"
+            promptSeen = false
+        elseif phase == "IDLE" and not minigame and not prompt and now - lastCast >= 1 then
             local rod = findFishingRod()
             if rod then
                 local character = LocalPlayer.Character
                 local humanoid = character and character:FindFirstChildOfClass("Humanoid")
                 if humanoid and rod.Parent ~= character then
                     pcall(function() humanoid:EquipTool(rod) end)
-                    task.wait(0.25)
+                    task.wait(0.3)
                 end
+
                 pcall(function() rod:Activate() end)
-                lastCast = now
+                lastCast = os.clock()
+                phase = "WAITING_FOR_BITE"
+                promptSeen = false
+                notify("Fishing rod cast. Waiting for a bite...")
             end
+        elseif phase == "WAITING_FOR_BITE" then
+            if minigame then
+                phase = "MINIGAME"
+            elseif prompt and not promptSeen then
+                promptSeen = true
+                clickFishingPrompt(prompt)
+                phase = "WAITING_FOR_MINIGAME"
+                notify("Fish hooked! Starting minigame...")
+            end
+        elseif phase == "WAITING_FOR_MINIGAME" then
+            if minigame then
+                phase = "MINIGAME"
+            elseif not prompt then
+                -- The prompt vanished without the minigame starting; allow a fresh cast.
+                phase = "IDLE"
+                lastCast = os.clock()
+            end
+        elseif phase == "MINIGAME" and not minigame then
+            phase = "IDLE"
+            lastCast = os.clock() + 0.8
+            notify("Fish caught or minigame ended. Casting again...")
         end
+
         task.wait(0.05)
     end
+
     if reelHeld then sendFishingMouse(false) end
 end))
 
