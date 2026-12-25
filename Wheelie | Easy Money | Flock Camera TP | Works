@@ -1147,6 +1147,25 @@ end
 
 -- CAMERAS PAGE
 
+section(MovementPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
+
+toggleRow(
+    MovementPage,
+    "Auto Cut",
+    "Feathers LMB while the cutting prompt is active.",
+    false,
+    function(value)
+        State.AutoCut = value
+        if value then
+            notify("Auto Cut enabled. Start the cutting minigame.")
+            track(task.spawn(runAutoCut))
+        else
+            notify("Auto Cut disabled.")
+        end
+    end
+)
+
+
 toggleRow(
     CamerasPage,
     "Flock Camera ESP",
@@ -1641,24 +1660,6 @@ track(task.spawn(function()
         task.wait(0.2)
     end
 end))
-
-section(MovementPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
-
-toggleRow(
-    MovementPage,
-    "Auto Cut",
-    "Feathers LMB while the cutting prompt is active.",
-    false,
-    function(value)
-        State.AutoCut = value
-        if value then
-            notify("Auto Cut enabled. Start the cutting minigame.")
-            track(task.spawn(runAutoCut))
-        else
-            notify("Auto Cut disabled.")
-        end
-    end
-)
 
 -- SETTINGS PAGE
 
