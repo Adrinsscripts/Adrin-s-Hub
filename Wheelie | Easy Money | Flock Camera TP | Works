@@ -8,6 +8,8 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -657,6 +659,154 @@ local function teleportToNextPlayer()
     teleportToPlayer(SelectedPlayer)
 end
 
+
+-- SERVER HOP
+
+local ServerHopBusy = false
+local SCRIPT_RAW_URL = "https://raw.githubusercontent.com/Adrinsscripts/Adrin-s-Hub/refs/heads/main/Wheelie%20%7C%20Easy%20Money%20%7C%20Flock%20Camera%20TP%20%7C%20Works"
+
+local function getServerHopQueue()
+    if type(queue_on_teleport) == "function" then
+        return queue_on_teleport
+    end
+
+    if type(queueonteleport) == "function" then
+        return queueonteleport
+    end
+
+    if syn and type(syn.queue_on_teleport) == "function" then
+        return syn.queue_on_teleport
+    end
+
+    if fluxus and type(fluxus.queue_on_teleport) == "function" then
+        return fluxus.queue_on_teleport
+    end
+
+    return nil
+end
+
+local function getPublicServers()
+    local servers = {}
+    local cursor = nil
+
+    for page = 1, 4 do
+        local url = "https://games.roblox.com/v1/games/"
+            .. tostring(game.PlaceId)
+            .. "/servers/Public?sortOrder=Asc&limit=100"
+
+        if cursor then
+            url = url .. "&cursor=" .. HttpService:UrlEncode(cursor)
+        end
+
+        local response
+        local ok, result = pcall(function()
+            return game:HttpGet(url)
+        end)
+
+        if ok then
+            response = result
+        elseif type(request) == "function" then
+            local requestOK, requestResult = pcall(function()
+                return request({Url = url, Method = "GET"})
+            end)
+
+            if requestOK and requestResult and requestResult.Body then
+                response = requestResult.Body
+            end
+        elseif type(http_request) == "function" then
+            local requestOK, requestResult = pcall(function()
+                return http_request({Url = url, Method = "GET"})
+            end)
+
+            if requestOK and requestResult and requestResult.Body then
+                response = requestResult.Body
+            end
+        end
+
+        if not response then
+            return nil, "Could not retrieve the public server list."
+        end
+
+        local decodedOK, decoded = pcall(function()
+            return HttpService:JSONDecode(response)
+        end)
+
+        if not decodedOK or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
+            return nil, "Roblox returned an unreadable server list."
+        end
+
+        for _, server in ipairs(decoded.data) do
+            if server.id
+                and server.id ~= game.JobId
+                and tonumber(server.playing)
+                and tonumber(server.maxPlayers)
+                and server.playing < server.maxPlayers then
+                table.insert(servers, server)
+            end
+        end
+
+        cursor = decoded.nextPageCursor
+        if not cursor or #servers > 0 then
+            break
+        end
+    end
+
+    return servers
+end
+
+local function serverHop()
+    if ServerHopBusy then
+        notify("Server hop is already running.")
+        return
+    end
+
+    ServerHopBusy = true
+    notify("Finding another public server...")
+
+    task.spawn(function()
+        local queueFunction = getServerHopQueue()
+
+        if not queueFunction then
+            notify("Your executor does not support automatic reload after teleport.")
+            ServerHopBusy = false
+            return
+        end
+
+        local queueCode = 'loadstring(game:HttpGet("' .. SCRIPT_RAW_URL .. '"))()'
+        local queueOK = pcall(queueFunction, queueCode)
+
+        if not queueOK then
+            notify("Could not queue Project Wheelie for reload.")
+            ServerHopBusy = false
+            return
+        end
+
+        local servers, err = getPublicServers()
+
+        if not servers or #servers == 0 then
+            notify(err or "No other public servers with free space were found.")
+            ServerHopBusy = false
+            return
+        end
+
+        local chosen = servers[math.random(1, #servers)]
+        notify("Joining a new server...")
+
+        local teleportOK, teleportError = pcall(function()
+            TeleportService:TeleportToPlaceInstance(
+                game.PlaceId,
+                chosen.id,
+                LocalPlayer
+            )
+        end)
+
+        if not teleportOK then
+            notify("Server hop failed: " .. tostring(teleportError))
+            ServerHopBusy = false
+        end
+    end)
+end
+
 -- UI
 
 GUI = make("ScreenGui", {
@@ -1004,6 +1154,7 @@ toggleRow(
 )
 
 actionButton(CamerasPage, "Teleport to Next Flock Camera", teleportToCamera)
+actionButton(CamerasPage, "Server Hop — Reload Project Wheelie", serverHop)
 
 toggleRow(
     CamerasPage,
