@@ -1145,6 +1145,8 @@ local function toggleRow(parent, title, description, initial, callback)
     return frame
 end
 
+local runAutoCut -- forward declaration for the Cameras tab toggle
+
 -- CAMERAS PAGE
 
 section(CamerasPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
@@ -1523,7 +1525,7 @@ local function releaseCutInput()
     end
 end
 
-local function runAutoCut()
+runAutoCut = function()
     local lastMarker = nil
     local lastTime = os.clock()
     local pressMovesPositive = nil
