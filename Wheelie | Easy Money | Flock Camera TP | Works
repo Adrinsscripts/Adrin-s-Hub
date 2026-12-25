@@ -1147,10 +1147,10 @@ end
 
 -- CAMERAS PAGE
 
-section(MovementPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
+section(CamerasPage, "Auto Cut", "Start the cutting minigame yourself; Auto Cut takes over when its prompt appears.")
 
 toggleRow(
-    MovementPage,
+    CamerasPage,
     "Auto Cut",
     "Feathers LMB while the cutting prompt is active.",
     false,
